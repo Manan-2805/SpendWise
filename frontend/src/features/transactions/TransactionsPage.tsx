@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { api, unwrap } from '@/lib/api/client'
 import type { Category, Transaction } from '@/lib/api/client'
 import { useCategories, invalidateFinance } from '@/features/categories/queries'
+import { useSession } from '@/features/auth/session'
 import { filterNames, rangeError, readFilters } from './filters'
 import { TransactionEditor } from './TransactionEditor'
 import { TransactionTable } from './TransactionTable'
@@ -70,6 +71,7 @@ export default function TransactionsPage() {
   const [deleting, setDeleting] = useState<Transaction | null>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const categories = useCategories()
+  const currency = useSession().data?.currency
   const filters = readFilters(params)
   const list = useQuery({
     queryKey: ['transactions', 'list', filters],
@@ -114,7 +116,7 @@ export default function TransactionsPage() {
       {list.isPending ? <p role="status">Loading transactions…</p> : list.isError ?
         <Message error>{list.error.message} <Button variant="outline" onClick={() => void list.refetch()}>Try again</Button></Message> :
         <>
-          {list.data.items.length ? <TransactionTable items={list.data.items} categories={categories.data ?? []} actions={(item, action, button) => {
+          {list.data.items.length ? <TransactionTable items={list.data.items} categories={categories.data ?? []} currency={currency} actions={(item, action, button) => {
             opener.current = button
             if (action === 'edit') setEditor(item.id)
             else { remove.reset(); setDeleting(item) }

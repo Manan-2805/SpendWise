@@ -108,22 +108,28 @@ export function createApiTransport({ origin, expire, lock, waiting, pause = wait
   async function rotate() {
     const refresh = async () => {
       const response = await fetch(origin + prefix + '/auth/refresh', { method: 'POST', credentials: 'include' })
+      if (!response.ok && response.status !== 401) {
+        throw parseApiError(response, await response.json().catch(() => undefined))
+      }
       await response.body?.cancel()
       return response.ok
     }
     if (!lock) return refresh()
     return lock(async () => {
       const check = await fetch(origin + prefix + '/auth/me', { credentials: 'include', cache: 'no-store' })
+      if (!check.ok && check.status !== 401) {
+        throw parseApiError(check, await check.json().catch(() => undefined))
+      }
       await check.body?.cancel()
       if (check.ok) return true
-      return check.status === 401 && refresh()
+      return refresh()
     })
   }
 
   function recover(start: number) {
     if (start !== generation) return Promise.resolve(recovered)
     if (!flight) {
-      flight = rotate().catch(() => false).then(success => {
+      flight = rotate().then(success => {
         generation++
         recovered = success
         if (!success) expire()

@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -98,3 +99,22 @@ class RefreshToken(Base):
         remote_side=[id],
         lazy="noload",
     )
+
+
+class AccountEmail(Base):
+    __tablename__ = "account_email_outbox"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('verify-email', 'reset-password')", name="ck_account_email_kind"
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(16))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    correlation_id: Mapped[str | None] = mapped_column(String(36))

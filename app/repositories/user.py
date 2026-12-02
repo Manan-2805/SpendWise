@@ -1,6 +1,6 @@
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import hash_refresh_token
@@ -14,11 +14,17 @@ class UserRepository(BaseRepository[User]):
     def __init__(self, session: AsyncSession) -> None:
         super().__init__(User, session)
 
-    async def get_by_email(self, email: str) -> User | None:
+    async def get_by_email(self, email: str, *, lock: bool = False) -> User | None:
         """Get a user by email (case-insensitive, non-deleted)."""
         stmt = select(User).where(
             User.email == email.lower(), User.deleted_at.is_(None)
         )
+        if lock:
+            stmt = (
+                stmt.where(User.is_active)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
@@ -36,9 +42,11 @@ class UserRepository(BaseRepository[User]):
             select(User)
             .where(
                 User.verification_token == hash_refresh_token(token),
+                User.is_active,
                 User.deleted_at.is_(None),
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
@@ -49,22 +57,22 @@ class UserRepository(BaseRepository[User]):
             select(User)
             .where(
                 User.reset_password_token == hash_refresh_token(token),
+                User.is_active,
                 User.deleted_at.is_(None),
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
     async def update(self, id: int, **data: Any) -> User | None:
         """Update a user profile and automatically increment cache_version."""
-        instance: User | None = await self.get_by_id(id)
-        if not instance:
-            return None
-        instance.cache_version += 1
-        for key, value in data.items():
-            if hasattr(instance, key):
-                setattr(instance, key, value)
-        await self.session.flush()
-        await self.session.refresh(instance)
-        return instance
+        result = await self.session.execute(
+            update(User)
+            .where(User.id == id, User.deleted_at.is_(None))
+            .values(**data, cache_version=User.cache_version + 1)
+            .returning(User)
+            .execution_options(populate_existing=True)
+        )
+        return result.scalar_one_or_none()

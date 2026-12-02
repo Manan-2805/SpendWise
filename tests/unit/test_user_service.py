@@ -32,6 +32,7 @@ async def test_create_user_success() -> None:
         hashed_password="hashed_pass",
         is_active=True,
         is_verified=False,
+        currency="XXX",
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )
@@ -107,6 +108,7 @@ async def test_create_endpoint() -> None:
         hashed_password="hashed_pass",
         is_active=True,
         is_verified=False,
+        currency="XXX",
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )
@@ -137,6 +139,7 @@ async def test_get_by_id_success() -> None:
         username="test",
         is_active=True,
         is_verified=True,
+        currency="XXX",
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )
@@ -170,6 +173,7 @@ async def test_get_by_email_success() -> None:
         username="test",
         is_active=True,
         is_verified=True,
+        currency="XXX",
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )
@@ -206,6 +210,7 @@ async def test_update_user_success() -> None:
         username="newname",
         is_active=True,
         is_verified=True,
+        currency="XXX",
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),
     )

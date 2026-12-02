@@ -6,7 +6,6 @@ RUN --mount=type=bind,source=package.json,target=package.json \
     --mount=type=cache,target=/root/.npm \
     npm ci --strict-peer-deps
 COPY . .
-ARG VITE_CURRENCY
 RUN npm run build
 
 FROM nginx:1.30.7-alpine3.24 AS runtime

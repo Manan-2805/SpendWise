@@ -18,23 +18,12 @@ export function compareAmounts(left: string, right: string) {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-function configuredCurrency() {
-  const currency = import.meta.env.VITE_CURRENCY?.trim().toUpperCase()
-  if (!currency) return undefined
-  if (!Intl.supportedValuesOf('currency').includes(currency)) {
-    throw new Error('VITE_CURRENCY must contain a supported ISO currency code.')
-  }
-  return currency
-}
-
-export const currency = configuredCurrency()
-
-export function formatAmount(value: string, code = currency, locale?: string) {
+export function formatAmount(value: string, code?: string, locale?: string) {
   if (!money.test(value)) return '—'
   const [whole, fraction = ''] = value.split('.')
   const integer = BigInt(whole)
   const formatter = new Intl.NumberFormat(locale, {
-    ...(code ? { style: 'currency', currency: code } : {}),
+    ...(code && code !== 'XXX' ? { style: 'currency', currency: code } : {}),
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })

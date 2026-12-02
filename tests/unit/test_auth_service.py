@@ -1,7 +1,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from threading import Event
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,8 +13,7 @@ from app.core.exceptions import (
     OverloadedError,
 )
 from app.core.security import hash_password
-from app.db.session import run_after_commit
-from app.models.auth import RefreshToken
+from app.models.auth import AccountEmail, RefreshToken
 from app.models.user import User
 from app.schemas.auth import RegisterRequest
 from app.services.auth import AuthService
@@ -321,7 +320,7 @@ async def test_refresh_tokens_decode_error() -> None:
 
 
 @pytest.mark.asyncio
-async def test_revoke_user_tokens() -> None:
+async def test_revoke_session() -> None:
     db = MagicMock(spec=AsyncSession)
     db.info = {}
     service = AuthService(db)
@@ -331,11 +330,11 @@ async def test_revoke_user_tokens() -> None:
     )
     service.audit_service = MagicMock()
 
-    service.auth_repo.invalidate_sessions = AsyncMock()
+    service.auth_repo.revoke_family = AsyncMock()
     service.audit_service.log_action = AsyncMock()
 
-    await service.revoke_user_tokens(1)
-    service.auth_repo.invalidate_sessions.assert_called_once_with(1)
+    await service.revoke_session(1, "family")
+    service.auth_repo.revoke_family.assert_awaited_once_with("family")
     service.audit_service.log_action.assert_called_once()
 
 
@@ -371,15 +370,12 @@ async def test_forgot_password_success() -> None:
     service.user_service.repo.update = AsyncMock()
     service.audit_service.log_action = AsyncMock()
 
-    with patch(
-        "app.worker.tasks.send_password_reset_email.apply_async"
-    ) as mock_reset_task:
-        await service.forgot_password("test@test.com")
-        service.user_service.repo.update.assert_called_once()
-        mock_reset_task.assert_not_called()
-        await run_after_commit(db)
-        mock_reset_task.assert_called_once()
-        service.audit_service.log_action.assert_called_once()
+    await service.forgot_password("test@test.com")
+    service.user_service.repo.update.assert_awaited_once()
+    queued = db.add.call_args.args[0]
+    assert isinstance(queued, AccountEmail) and queued.kind == "reset-password"
+    db.commit.assert_not_awaited()
+    service.audit_service.log_action.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -493,13 +489,10 @@ async def test_resend_verification_unverified() -> None:
     service.user_service.repo.get_by_email = AsyncMock(return_value=mock_user)
     service.user_service.repo.update = AsyncMock()
 
-    with patch(
-        "app.worker.tasks.send_verification_email.apply_async"
-    ) as mock_verify_task:
-        await service.resend_verification("test@test.com")
-        mock_verify_task.assert_not_called()
-        await run_after_commit(db)
-        mock_verify_task.assert_called_once()
+    assert await service.resend_verification("test@test.com")
+    queued = db.add.call_args.args[0]
+    assert isinstance(queued, AccountEmail) and queued.kind == "verify-email"
+    db.commit.assert_not_awaited()
 
 
 @pytest.mark.asyncio

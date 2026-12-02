@@ -1,6 +1,83 @@
 # AI change log
 Every change made by an AI agent: file, what, why. Newest session first.
 
+## 2026-12-02 · `codex/20261202-final-stabilization` · Production stabilization
+
+Stabilize SpendWise authentication, financial data, delivery and production verification.
+
+| File | What changed | Why |
+|---|---|---|
+| `Makefile` | Run native Beat with the worker and disable server-level forwarding-header trust | Keep local email drains active and the app responsible for trusted client IPs |
+| `app/api/deps.py` | Check refresh families and map database connection failures | Reject revoked sessions and preserve credentials during outages |
+| `app/api/v1/endpoints/auth.py` | Revoke only the current session and return 401 for missing refresh credentials | Keep other sessions usable and distinguish expiry from transient recovery failures |
+| `app/api/v1/endpoints/users.py` | Require password confirmation and rate-limit sensitive profile operations | Protect email changes, password updates and account deletion |
+| `app/core/config.py` | Validate HTTPS and proxy settings and add account currency and retention settings | Give production explicit trust and account data defaults |
+| `app/core/exceptions.py` | Allow a specific password confirmation error code | Distinguish reauthentication from a lost session |
+| `app/core/rate_limit.py` | Bound Redis waits and format unavailable responses | Keep rate-limit outages temporary and fail closed |
+| `app/core/redis.py` | Use bounded Redis cache timeouts without retries | Let PostgreSQL handle the cache-only failure path quickly |
+| `app/core/security.py` | Add the family identifier to access JWTs | Link access credentials to current-session revocation |
+| `app/db/session.py` | Remove the in-memory after-commit callbacks | Give email dispatch durable PostgreSQL state |
+| `app/main.py` | Install trusted client middleware and map Redis failures | Constrain proxy identity and return structured temporary errors |
+| `app/middleware/proxy.py` | Validate the source and normalized client IP | Prevent direct clients from influencing rate-limit identity |
+| `app/middleware/security_headers.py` | Send private no-store headers on account and financial API paths | Keep authenticated responses out of HTTP caches |
+| `app/models/__init__.py` | Register the account email model | Expose the queue table to Alembic metadata |
+| `app/models/auth.py` | Model persistent delivery messages and lease metadata | Retain account mail when broker delivery fails |
+| `app/models/transaction.py` | Remove the duplicate user index declaration | Match the deployed leading-column index |
+| `app/models/user.py` | Add the persisted denomination and database check | Protect the interpretation of historical amounts |
+| `app/repositories/user.py` | Lock email issuance and atomically update versions with RETURNING | Preserve token state and cache generations during concurrent updates |
+| `app/schemas/user.py` | Expose currency and validate account password confirmation | Publish the checked account API contract |
+| `app/services/auth.py` | Commit failed-login audits, use outbox records, renew family-linked credentials and disable deleted accounts | Strengthen auditing, account mail and session lifecycles |
+| `app/services/category.py` | Serialize category creation against account state | Prevent writes after account closure |
+| `app/services/email_outbox.py` | Derive tokens from nonces, claim delivery leases and retry failed submissions | Keep pending mail durable without storing raw tokens |
+| `app/services/report.py` | Serialize financial writes through active accounts | Keep cache generations and account state current |
+| `app/services/transaction.py` | Omit free-text fields from financial audit payloads | Limit retention of personal transaction text |
+| `app/services/user.py` | Assign persisted currency, clear pending reset links on password change and limit audit fields | Protect account state, denomination and audit privacy |
+| `app/worker/celery_app.py` | Poll the outbox and stop scheduled report warmup | Recover queued mail without unbounded report fan-out |
+| `app/worker/tasks.py` | Drain due mail and add opt-in batched account and audit retention | Bound recurring work and keep deletion policy explicit |
+| `alembic/versions/20261202_b9f0e7a234c1_account_email_outbox.py` | Create the indexed delivery table | Upgrade existing databases without altering account data |
+| `alembic/versions/20261202_c42a0836cbd1_persist_account_currency.py` | Backfill the account denomination and constrain its format | Preserve existing financial amounts |
+| `alembic/versions/20261202_d0a54a2bfd92_category_reference_index.py` | Add the missing index on category references | Support referential updates and eliminate migration drift |
+| `docker-compose.yml` | Connect the trusted frontend proxy and enable the development queue poller | Keep local Mailpit delivery and client identity working |
+| `docs/api-contract.md` | Document mail outbox and persisted currency behavior | Match the application API |
+| `docs/openapi.json` | Regenerate the account API schema | Synchronize published endpoint and model contracts |
+| `frontend/README.md` | Document the three Playwright browser projects | Make browser-specific checks reproducible |
+| `frontend/Dockerfile` | Remove the build-time currency argument | Share one runtime-configurable frontend image |
+| `frontend/e2e/spendwise.spec.ts` | Exercise the external theme bootstrap and supported browser checks | Verify responsive, accessible behavior with the production CSP setup |
+| `frontend/eslint.config.js` | Lint the theme script with browser globals | Keep the production bootstrap covered by frontend lint |
+| `frontend/index.html` | Load the theme script from the same origin | Support the frontend script CSP without changing the glass UI |
+| `frontend/nginx.conf` | Overwrite forwarding headers and apply frontend security headers | Constrain ingress identity and protect HTML and API responses |
+| `frontend/playwright.config.ts` | Add Chromium, Firefox and WebKit projects | Exercise the core UI across browser engines |
+| `frontend/public/theme.js` | Apply the stored theme before the app bundle starts | Preserve theme paint with CSP enabled |
+| `frontend/scripts/e2e-backend.mjs` | Disable server-level forwarding trust during E2E | Exercise the same proxy trust boundary as the application |
+| `frontend/src/features/dashboard/DashboardPage.tsx` | Pass the account denomination to totals and tables | Keep report amounts correctly labelled |
+| `frontend/src/features/profile/ProfilePage.tsx` | Collect a current password for an email change | Preserve sensitive account control in the UI |
+| `frontend/src/features/reports/CategoryChart.tsx` | Format totals with the account currency | Keep exact report values correctly labelled |
+| `frontend/src/features/transactions/TransactionTable.tsx` | Format amounts with the account currency | Keep historical transaction values correctly labelled |
+| `frontend/src/features/transactions/TransactionsPage.tsx` | Read the existing session currency | Render the persisted currency in the transactions table |
+| `frontend/src/lib/amount.ts` | Use the supplied persisted code and recognize XXX | Remove mutable build-time currency labelling |
+| `frontend/src/lib/api/client.test.ts` | Check recovery across server and network outages | Prevent temporary failures from clearing account state |
+| `frontend/src/lib/api/generated.ts` | Regenerate TypeScript contracts | Match account profile and deletion request shapes |
+| `frontend/src/lib/api/transport.ts` | Distinguish definitive session loss from failed recovery | Preserve local state on transient failures |
+| `frontend/src/test/feature-flows.test.tsx` | Exercise the password-confirmed profile update | Verify the user flow and request body |
+| `frontend/src/vite-env.d.ts` | Drop the currency build variable type | Remove the obsolete frontend currency setting |
+| `tests/integration/conftest.py` | Remove the old post-commit callback fixture | Match the real transaction boundary |
+| `tests/integration/test_api/test_auth.py` | Check audit durability, family logout, currency and broker-independent mail | Cover reproduced authentication and denomination defects |
+| `tests/integration/test_api/test_persistence.py` | Exercise token and finance races and database unavailability | Verify real PostgreSQL behavior under concurrency |
+| `tests/integration/test_api/test_rate_limits.py` | Check proxy trust and Redis outage responses | Verify client identity and failure mode |
+| `tests/integration/test_api/test_users.py` | Exercise reauthentication and account lifecycle changes | Protect sensitive requests with integration coverage |
+| `tests/integration/test_email_outbox.py` | Check stale, failed and retried delivery records in PostgreSQL | Verify durable email lifecycle across SMTP failure |
+| `tests/unit/test_auth_service.py` | Assert family revocation and queued mail state | Cover the new service contracts |
+| `tests/unit/test_deps.py` | Mock the domain error for invalid JWTs | Keep unexpected infrastructure errors visible |
+| `tests/unit/test_security_headers.py` | Assert private cache headers across API resource groups | Prevent authenticated HTTP caching regressions |
+| `tests/unit/test_services/__init__.py` | Remove the empty duplicate package marker | Keep existing tests in the main unit test directory |
+| `tests/unit/test_services/test_category_service.py` | Remove a zero-byte placeholder | Keep category verification in the actual unit suite |
+| `tests/unit/test_services/test_transaction_service.py` | Remove a zero-byte placeholder | Keep transaction verification in the actual unit suite |
+| `tests/unit/test_services/test_user_service.py` | Remove a zero-byte placeholder | Keep user verification in the actual unit suite |
+| `tests/unit/test_user_service.py` | Populate the persisted currency in profile fixtures | Keep tests representative of committed user records |
+| `docs/CHANGELOG_AI.md` | Record stabilization changes and references | Keep an auditable file-level history |
+
+Version-sensitive references include [PostgreSQL locking](https://www.postgresql.org/docs/16/sql-select.html), [transaction isolation](https://www.postgresql.org/docs/16/transaction-iso.html), [Celery periodic work](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), [Nginx header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html), and [Playwright Docker](https://playwright.dev/docs/docker).
+
 ## 2026-12-02 — `codex/20261202-final-glass` · Transparent UI and external SMTP
 
 Add a public landing page, simplify account screens, and honor the Docker SMTP settings used for real mail.

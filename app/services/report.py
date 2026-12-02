@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import get_or_set_cache
 from app.core.cache_keys import REPORT_CATEGORY, REPORT_MONTHLY, REPORT_TREND
+from app.core.exceptions import AuthenticationError
 from app.models.user import User
 from app.repositories.transaction import TransactionRepository
 from app.schemas.report import (
@@ -16,11 +17,14 @@ from app.schemas.report import (
 
 
 async def mark_report_cache_dirty(db: AsyncSession, user_id: int) -> None:
-    await db.execute(
+    active_user_id = await db.scalar(
         update(User)
-        .where(User.id == user_id)
+        .where(User.id == user_id, User.deleted_at.is_(None), User.is_active)
         .values(cache_version=User.cache_version + 1)
+        .returning(User.id)
     )
+    if active_user_id is None:
+        raise AuthenticationError("Session expired or user inactive")
 
 
 class ReportService:

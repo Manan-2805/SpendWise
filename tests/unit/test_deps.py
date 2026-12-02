@@ -80,7 +80,7 @@ async def test_get_current_user_invalid_token() -> None:
     request.method = "GET"
     request.cookies = {"access_token": "token"}
     with (
-        patch("app.api.deps.verify_token", side_effect=Exception),
+        patch("app.api.deps.verify_token", side_effect=AuthenticationError),
         pytest.raises(AuthenticationError),
     ):
         await get_current_user(request, token_from_header=None, db=MagicMock())

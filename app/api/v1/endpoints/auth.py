@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user, get_db, require_cookie_origin
@@ -94,10 +94,8 @@ async def refresh_token(
         require_cookie_origin(request)
 
     if not token:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Refresh token is required",
-        )
+        request.state.clear_auth_cookies = True
+        raise InvalidTokenError("Refresh token is required")
 
     auth_service = AuthService(db)
     ip_address = request.client.host if request.client else None
@@ -120,13 +118,14 @@ async def refresh_token(
 
 @router.post("/logout")
 async def logout(
+    request: Request,
     response: Response,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> dict[str, str]:
-    """Revoke all active tokens for the user and clear HttpOnly cookies."""
-    auth_service = AuthService(db)
-    await auth_service.revoke_user_tokens(current_user.id)
+    """Revoke the active session and clear HttpOnly cookies."""
+    if request.state.session_id:
+        await AuthService(db).revoke_session(current_user.id, request.state.session_id)
     clear_auth_cookies(response)
     return {"message": "Successfully logged out"}
 

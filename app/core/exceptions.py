@@ -119,9 +119,12 @@ class AccessDeniedError(SpendWiseError):
     code = "ACCESS_DENIED"
 
     def __init__(
-        self, message: str = "You do not have permission to access this resource"
+        self,
+        message: str = "You do not have permission to access this resource",
+        *,
+        code: str | None = None,
     ) -> None:
-        super().__init__(message)
+        super().__init__(message, code=code)
 
 
 class InactiveUserError(AccessDeniedError):
