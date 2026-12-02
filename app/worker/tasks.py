@@ -5,6 +5,7 @@ from collections.abc import Coroutine, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 from datetime import UTC, date, datetime, timedelta
+from email.headerregistry import Address
 from email.message import EmailMessage
 from threading import local
 from typing import Any
@@ -65,19 +66,34 @@ def _send_email(recipient: str, subject: str, path: str, token: str) -> None:
         logger.warning("email_delivery_disabled", email_type=path)
         return
     message = EmailMessage()
-    message["From"] = settings.SMTP_FROM
     message["To"] = recipient
     message["Subject"] = subject
     query = urlencode({"token": token})
     message.set_content(f"{settings.FRONTEND_URL.rstrip('/')}/{path}?{query}")
     try:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as client:
-            if settings.SMTP_STARTTLS:
+        message["From"] = (
+            Address(display_name=settings.SMTP_FROM_NAME, addr_spec=settings.SMTP_FROM)
+            if settings.SMTP_FROM_NAME
+            else settings.SMTP_FROM
+        )
+        implicit_tls = settings.SMTP_PORT == 465
+        connection = (
+            smtplib.SMTP_SSL(
+                settings.SMTP_HOST,
+                settings.SMTP_PORT,
+                timeout=10,
+                context=ssl.create_default_context(),
+            )
+            if implicit_tls
+            else smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10)
+        )
+        with connection as client:
+            if not implicit_tls and settings.smtp_uses_starttls:
                 client.starttls(context=ssl.create_default_context())
             if settings.SMTP_USERNAME:
                 client.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
             client.send_message(message)
-    except (OSError, smtplib.SMTPException):
+    except (OSError, ValueError):
         raise EmailDeliveryError("SMTP delivery failed") from None
     logger.info("email_delivered", email_type=path)
 

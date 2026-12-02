@@ -35,6 +35,7 @@ let api
 let started = false
 try {
   const apiPort = await availablePort()
+  const frontendPort = await availablePort()
   env.TEST_POSTGRES_PORT = String(await availablePort())
   env.TEST_REDIS_PORT = String(await availablePort())
   started = true
@@ -47,7 +48,7 @@ try {
     CELERY_BROKER_URL: `redis://127.0.0.1:${env.TEST_REDIS_PORT}/1`,
     CELERY_RESULT_BACKEND: `redis://127.0.0.1:${env.TEST_REDIS_PORT}/2`,
     ENVIRONMENT: 'development', DEBUG: 'false', SMTP_HOST: '', SMTP_FROM: '',
-    CORS_ORIGINS: '[]', TRUSTED_HOSTS: '[]', FRONTEND_URL: 'http://localhost:3000',
+    CORS_ORIGINS: '[]', TRUSTED_HOSTS: '[]', FRONTEND_URL: `http://localhost:${frontendPort}`,
     SECRET_KEY: crypto.randomUUID() + crypto.randomUUID(),
   }
   symlinkSync(join(root, 'alembic'), join(temporary, 'alembic'), 'dir')
@@ -63,7 +64,9 @@ try {
     if (api.exitCode !== null || attempt === 59) throw new Error('Disposable API failed to start.')
     await new Promise(resolve => setTimeout(resolve, 250))
   }
-  run('npm', ['exec', '--', 'playwright', 'test', ...process.argv.slice(2)], frontend, { ...env, SPENDWISE_E2E_UPSTREAM: apiUrl })
+  run('npm', ['exec', '--', 'playwright', 'test', ...process.argv.slice(2)], frontend, {
+    ...env, SPENDWISE_E2E_UPSTREAM: apiUrl, SPENDWISE_E2E_PORT: String(frontendPort),
+  })
 } finally {
   if (api && api.exitCode === null) {
     api.kill()

@@ -4,6 +4,26 @@ import { mkdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
+test('introduces the product at the public home and keeps auth screens focused', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Know where your money went.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Monthly reports' })).toBeVisible()
+  if (process.env.SPENDWISE_SCREENSHOTS) {
+    const dir = resolve(process.env.SPENDWISE_SCREENSHOTS)
+    await mkdir(dir, { recursive: true })
+    await page.screenshot({ path: resolve(dir, 'landing.png'), fullPage: true, animations: 'disabled' })
+  }
+  await page.getByRole('link', { name: 'Create an account' }).click()
+  await expect(page.getByRole('heading', { name: 'Create an account' })).toBeVisible()
+  await expect(page.getByRole('banner')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Sign in' }).click()
+  await expect(page.getByRole('banner')).toHaveCount(0)
+  await expect(page.locator('html')).toHaveCSS('scrollbar-width', 'none')
+  const panel = page.getByRole('region', { name: 'Sign in' })
+  await expect(panel).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(panel).toHaveCSS('backdrop-filter', 'blur(22px)')
+})
+
 test('paints the saved theme while the JavaScript bundle is still loading', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('theme', 'dark'))
   let allowScripts = () => {}
@@ -56,6 +76,10 @@ test('signs in, records an expense and sees it in the report', async ({ page, re
   await page.getByRole('button', { name: 'Hide password' }).click()
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByRole('heading', { name: 'A month in view' })).toBeVisible()
+  await expect(page).toHaveURL(/\/overview$/)
+  const accountControls = page.getByRole('group', { name: 'Workspace controls' })
+  await expect(accountControls.getByRole('button', { name: /theme/ })).toBeVisible()
+  await expect(accountControls.getByRole('button', { name: 'Sign out' })).toHaveText('')
   await page.getByRole('link', { name: 'Categories', exact: true }).click()
   await page.getByRole('searchbox', { name: 'Search categories' }).fill(category)
   const table = page.getByRole('table', { name: 'Categories' })
@@ -128,7 +152,7 @@ test('signs in, records an expense and sees it in the report', async ({ page, re
   await expect(page.locator('html')).toHaveClass(/dark/)
   expect(await header.evaluate(element => getComputedStyle(element).backdropFilter)).toContain('blur')
   const recentRow = page.getByRole('region', { name: 'Recent transactions' }).getByRole('row', { name: /Studio supplies/ })
-  await expect(recentRow).toHaveCSS('transition-property', 'background-color')
+  await expect(recentRow).toHaveCSS('transition-property', 'box-shadow')
   await checkAccessibility()
   const chart = page.getByRole('region', { name: 'Category report' }).locator('[data-slot="chart"]')
   await expect(chart).toHaveCSS('overflow-x', 'clip')
