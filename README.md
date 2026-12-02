@@ -49,3 +49,4 @@ Run `make check`, `make frontend-check`, and `make frontend-e2e` from the reposi
 | `make check` | 186 tests passed, 88.83% backend line coverage |
 | `make frontend-check` | 29 tests passed, lint, types, build, contrast, and bundle budgets passed |
 | `make frontend-e2e` | 3 Chromium tests passed |
+| `npm audit --prefix frontend` | No vulnerabilities reported |

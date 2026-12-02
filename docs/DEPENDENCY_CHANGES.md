@@ -5,6 +5,10 @@ Every package add, upgrade, or removal: package, version, why, approved by me (d
 
 The user approved removing `python-multipart` 0.0.34. SpendWise receives JSON and has no multipart upload or form parsing routes.
 
+## 2026-12-02 · Patch the frontend development lockfile
+
+The user approved updating transitive development dependency `cross-spawn` from 7.0.6 to 7.1.0. This resolves the critical Windows command injection advisory reported by `npm audit` in PR #10. [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m)
+
 ## 2026-11-24 · Final polish removals
 
 The final polish request approved these removals on 2026-11-24. The retained lockfile versions stayed the same.

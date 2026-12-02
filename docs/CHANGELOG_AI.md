@@ -25,6 +25,7 @@ Add a public landing page, simplify account screens, and honor the Docker SMTP s
 | `docs/screenshots/frontend/transactions-mobile.png` | Refresh the mobile transactions capture | Show the workspace controls at phone width |
 | `frontend/e2e/spendwise.spec.ts` | Cover the landing page, guest layout, and sign-out placement | Catch navigation and transparency regressions |
 | `frontend/playwright.config.ts` | Use the selected isolated test port | Avoid conflicts with Docker on port 3000 |
+| `frontend/package-lock.json` | Resolve `cross-spawn` to the approved 7.1.0 release | Address the advisory reported by hosted CI |
 | `frontend/scripts/e2e-backend.mjs` | Allocate a free frontend port | Run the browser suite while the demo remains online |
 | `frontend/src/app/LandingPage.tsx` | Compose a feature overview and example summary using the existing Button and icons | Introduce the app before sign-in |
 | `frontend/src/app/Layouts.tsx` | Move icon-only sign-out beside theme controls and simplify guest layout | Give account actions a consistent location |
