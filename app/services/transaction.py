@@ -138,7 +138,13 @@ class TransactionService:
             resource_id=transaction_id,
             user_id=user_id,
             old_values=old_values,
-            new_values=update_data,
+            new_values={
+                **{
+                    key: update_data[key]
+                    for key in old_values.keys() & update_data.keys()
+                },
+                "fields": sorted(update_data),
+            },
         )
         return TransactionResponse.model_validate(updated)
 

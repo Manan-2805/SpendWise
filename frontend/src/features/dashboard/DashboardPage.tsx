@@ -19,6 +19,7 @@ export default function DashboardPage() {
   const month = /^(19\d{2}|20\d{2}|2100)-(0[1-9]|1[0-2])$/.test(requested) ? requested : today().slice(0, 7)
   const type = params.get('movement') === 'income' ? 'income' : 'expense'
   const session = useSession()
+  const currency = session.data?.currency
   const summary = useMonthlySummary(month)
   const breakdown = useCategoryBreakdown(month, type)
   const categories = useCategories()
@@ -46,9 +47,9 @@ export default function DashboardPage() {
     {summary.isPending ? <p role="status">Loading monthly summary…</p> : summary.isError ?
       <Message error>{summary.error.message} <Button variant="outline" onClick={() => void summary.refetch()}>Try again</Button></Message> :
       <dl className="metrics" aria-label="Monthly summary">
-        <div className="surface kpi"><dt className="flex items-center gap-2"><Wallet size={18} aria-hidden="true" />Balance</dt><dd><strong className="numbers">{formatAmount(summary.data.balance)}</strong></dd></div>
-        <div className="surface kpi"><dt className="flex items-center gap-2"><ArrowDownLeft size={18} aria-hidden="true" />Income</dt><dd><strong className="income numbers">+{formatAmount(summary.data.income)}</strong></dd></div>
-        <div className="surface kpi"><dt className="flex items-center gap-2"><ArrowUpRight size={18} aria-hidden="true" />Expenses</dt><dd><strong className="expense numbers">−{formatAmount(summary.data.expense)}</strong></dd></div>
+        <div className="surface kpi"><dt className="flex items-center gap-2"><Wallet size={18} aria-hidden="true" />Balance</dt><dd><strong className="numbers">{formatAmount(summary.data.balance, currency)}</strong></dd></div>
+        <div className="surface kpi"><dt className="flex items-center gap-2"><ArrowDownLeft size={18} aria-hidden="true" />Income</dt><dd><strong className="income numbers">+{formatAmount(summary.data.income, currency)}</strong></dd></div>
+        <div className="surface kpi"><dt className="flex items-center gap-2"><ArrowUpRight size={18} aria-hidden="true" />Expenses</dt><dd><strong className="expense numbers">−{formatAmount(summary.data.expense, currency)}</strong></dd></div>
       </dl>}
     <div className="dashboard-grid">
       <section className="surface stack" aria-labelledby="category-report">
@@ -63,13 +64,13 @@ export default function DashboardPage() {
         </Field>
         {breakdown.isPending ? <p role="status">Loading categories…</p> : breakdown.isError ?
           <Message error>{breakdown.error.message} <Button variant="outline" onClick={() => void breakdown.refetch()}>Try again</Button></Message> :
-          breakdown.data.length ? <CategoryChart entries={breakdown.data} /> : <p className="muted">No category activity for this month.</p>}
+          breakdown.data.length ? <CategoryChart entries={breakdown.data} currency={currency} /> : <p className="muted">No category activity for this month.</p>}
       </section>
       <section className="surface stack" aria-labelledby="recent">
         <h2 id="recent">Recent transactions</h2>
         {recent.isPending ? <p role="status">Loading recent activity…</p> : recent.isError ?
           <Message error>{recent.error.message} <Button variant="outline" onClick={() => void recent.refetch()}>Try again</Button></Message> :
-          recent.data.items.length ? <TransactionTable items={recent.data.items} categories={categories.data ?? []} /> : <p className="muted">Add a transaction to see it here.</p>}
+          recent.data.items.length ? <TransactionTable items={recent.data.items} categories={categories.data ?? []} currency={currency} /> : <p className="muted">Add a transaction to see it here.</p>}
         <Link className="sw-link" to="/transactions">View all transactions</Link>
       </section>
     </div>

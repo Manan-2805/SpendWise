@@ -22,6 +22,16 @@ async def test_security_headers_default(client: AsyncClient) -> None:
     assert headers.get("content-security-policy") == "default-src 'self'"
 
 
+@pytest.mark.parametrize(
+    "resource", ["auth/me", "users/me", "transactions", "categories", "reports/monthly"]
+)
+async def test_private_responses_cannot_be_cached(
+    client: AsyncClient, resource: str
+) -> None:
+    response = await client.get(f"/api/v1/{resource}")
+    assert response.headers["cache-control"] == "private, no-store, max-age=0"
+
+
 @pytest.mark.asyncio
 async def test_security_headers_docs(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "DEBUG", True)

@@ -13,6 +13,7 @@ from app.api.deps import get_db
 from app.core.config import settings
 from app.core.security import hash_password, hash_refresh_token, verify_token
 from app.main import app
+from app.models.audit import AuditLog
 from app.models.auth import RefreshToken
 from app.models.user import User
 from tests.conftest import TestAsyncSessionLocal
@@ -108,6 +109,26 @@ async def test_register_success(client: AsyncClient, db_session: AsyncSession) -
     assert user.username == "test_register"
 
 
+async def test_account_currency_survives_default_changes(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(settings.__dict__, "ACCOUNT_CURRENCY", "EUR")
+    response = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "currency@example.com",
+            "username": "currency",
+            "password": "TestPassword123!",
+            "confirm_password": "TestPassword123!",
+        },
+    )
+    assert response.status_code == 201
+    monkeypatch.setitem(settings.__dict__, "ACCOUNT_CURRENCY", "USD")
+    profile = await client.get("/api/v1/auth/me")
+    assert profile.status_code == 200
+    assert profile.json()["currency"] == "EUR"
+
+
 @pytest.mark.usefixtures("db_session")
 async def test_register_duplicate_email(client: AsyncClient) -> None:
     # First user
@@ -165,9 +186,34 @@ async def test_login_invalid_password(
     await db_session.commit()
 
     payload = {"email": "test_login_fail@example.com", "password": "WrongPassword!"}
+    user_id = user.id
     response = await client.post("/api/v1/auth/login", json=payload)
     assert response.status_code == 401
     assert response.json()["code"] == "INVALID_CREDENTIALS"
+    entry = await db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.action == "LOGIN_FAILED", AuditLog.user_id == user_id
+        )
+    )
+    assert entry is not None
+    assert entry.new_values == {"reason": "invalid_password"}
+
+
+async def test_login_unknown_email_audit_omits_address(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "unknown@example.com", "password": "WrongPassword!"},
+    )
+    assert response.status_code == 401
+    entry = await db_session.scalar(
+        select(AuditLog).where(
+            AuditLog.action == "LOGIN_FAILED", AuditLog.user_id.is_(None)
+        )
+    )
+    assert entry is not None
+    assert entry.new_values == {"reason": "user_not_found"}
 
 
 @pytest.mark.usefixtures("db_session")
@@ -232,6 +278,45 @@ async def test_refresh_token_reuse_revokes_family(
     # Any active token for this user should be gone or marked revoked
     for tok in tokens:
         assert tok.revoked_at is not None
+    response = await client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {response1.json()['access_token']}"},
+    )
+    assert response.status_code == 401
+
+
+async def test_logout_revokes_only_the_current_session(client: AsyncClient) -> None:
+    payload = {
+        "email": "two_sessions@example.com",
+        "username": "two_sessions",
+        "password": "Password123!",
+    }
+    first = await client.post(
+        "/api/v1/auth/register",
+        json={**payload, "confirm_password": payload["password"]},
+    )
+    second = await client.post("/api/v1/auth/login", json=payload)
+    first_headers = {"Authorization": f"Bearer {first.json()['access_token']}"}
+    second_headers = {"Authorization": f"Bearer {second.json()['access_token']}"}
+    assert (
+        await client.post("/api/v1/auth/logout", headers=first_headers)
+    ).status_code == 200
+    assert (
+        await client.get("/api/v1/auth/me", headers=first_headers)
+    ).status_code == 401
+    assert (
+        await client.get("/api/v1/auth/me", headers=second_headers)
+    ).status_code == 200
+    rotated = await client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": second.cookies["refresh_token"]}
+    )
+    assert rotated.status_code == 200
+
+
+async def test_refresh_without_credentials_is_unauthorized(client: AsyncClient) -> None:
+    response = await client.post("/api/v1/auth/refresh")
+    assert response.status_code == 401
+    assert response.json()["code"] == "INVALID_TOKEN"
 
 
 @pytest.mark.usefixtures("db_session")
@@ -298,7 +383,7 @@ async def test_forgot_and_reset_password(
     db_session.add(user)
     await db_session.flush()
 
-    enqueue = MagicMock()
+    enqueue = MagicMock(side_effect=ConnectionError("broker unavailable"))
     monkeypatch.setattr(
         "app.worker.tasks.send_password_reset_email.apply_async", enqueue
     )
@@ -307,9 +392,18 @@ async def test_forgot_and_reset_password(
     forgot_resp = await client.post("/api/v1/auth/forgot-password", json=forgot_payload)
     assert forgot_resp.status_code == 200
 
-    # The broker receives the token and the database retains only its digest.
+    # The token and its recoverable delivery request commit together despite the outage.
     await db_session.refresh(user)
-    reset_token = enqueue.call_args.kwargs["args"][1]
+    enqueue.assert_not_called()
+    from app.models.auth import AccountEmail
+    from app.services.email_outbox import account_email_token
+
+    pending = await db_session.scalar(
+        select(AccountEmail).where(AccountEmail.user_id == user.id)
+    )
+    assert pending is not None
+    assert pending.kind == "reset-password"
+    reset_token = account_email_token(pending.id, pending.kind)
     assert user.reset_password_token == hash_refresh_token(reset_token)
 
     # Reset password

@@ -34,6 +34,19 @@ def test_container_cpu_handles_docker_screen_updates() -> None:
     }
 
 
+def test_capacity_reports_distribution_and_peak_memory() -> None:
+    assert run_capacity_test.latency_summary([1, 2, 3, 100]) == {
+        "average_ms": 26.5,
+        "median_ms": 2.5,
+        "p90_ms": 100,
+        "p95_ms": 100,
+        "p99_ms": 100,
+    }
+    assert run_capacity_test.container_memory(
+        "redis 2.00% 900KiB / 4GiB\nredis 10.00% 104MiB / 4GiB\n"
+    ) == {"redis": 104}
+
+
 def test_process_cleans_up_workers_after_the_parent_exits() -> None:
     with (
         patch.object(run_capacity_test.subprocess, "Popen") as popen,

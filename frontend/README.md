@@ -28,6 +28,6 @@ Vite serves port 3000 and proxies `/api/v1` to the API on port 8000. Start a Cel
 
 ## Verify changes
 
-Run `make frontend-check` for ESLint, Vitest, strict TypeScript, the production build, contrast, and bundle budgets. With Playwright Chromium and its system dependencies installed, run `make frontend-e2e` to exercise the app against disposable API services on separate ports. The browser checks also cover small-screen layout, automated accessibility rules, and theme preferences.
+Run `make frontend-check` for ESLint, Vitest, strict TypeScript, the production build, contrast, and bundle budgets. Set up Chromium, Firefox and WebKit with `npm --prefix frontend exec -- playwright install --with-deps chromium firefox webkit`. Run `make frontend-e2e` against disposable API services. Browser checks cover keyboard interaction, small-screen layout, accessibility and theme preferences. To run one browser, use `npm --prefix frontend run test:e2e -- --project=chromium`.
 
 After backend contract changes, run `make openapi` and `npm --prefix frontend run api:generate` from the repository root. See the [API contract](../docs/api-contract.md) for the proxy and cookie requirements.

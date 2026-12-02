@@ -23,7 +23,11 @@ def verify_password(plain_text: str, hashed: str) -> bool:
 
 
 def create_access_token(
-    subject: int | str, expires_delta: timedelta | None = None, *, auth_version: int = 0
+    subject: int | str,
+    expires_delta: timedelta | None = None,
+    *,
+    auth_version: int = 0,
+    session_id: str | None = None,
 ) -> str:
     jti = str(uuid.uuid4())
     if expires_delta:
@@ -41,6 +45,8 @@ def create_access_token(
         "type": "access",
         "auth_version": auth_version,
     }
+    if session_id is not None:
+        to_encode["sid"] = session_id
 
     return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 

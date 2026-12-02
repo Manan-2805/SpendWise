@@ -33,6 +33,7 @@ class CategoryService:
         return CategoryResponse.model_validate(category)
 
     async def create(self, data: CategoryCreate, user_id: int) -> CategoryResponse:
+        await mark_report_cache_dirty(self.db, user_id)
         existing: Category | None = await self.repo.get_by_name_for_user(
             data.name, user_id
         )

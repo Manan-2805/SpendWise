@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -14,19 +14,20 @@ import { email, username, password, newPassword } from '@/features/auth/schema'
 import { VerificationNotice } from '@/features/auth/VerificationNotice'
 
 const profileKey = ['profile'] as const
-const userSchema = z.object({ email, username })
+const userSchema = z.object({ email, username, current_password: z.union([password, z.literal('')]) })
 const passwordSchema = z.object({ current_password: password, new_password: newPassword, confirm_new_password: z.string() })
   .refine(values => values.new_password === values.confirm_new_password, { error: 'Passwords must match.', path: ['confirm_new_password'] })
 
 function UserDetails({ user }: { user: User }) {
   const navigate = useNavigate()
-  const { register, handleSubmit, setError, formState: { errors, isDirty } } = useForm({
-    resolver: zodResolver(userSchema), defaultValues: { email: user.email, username: user.username },
+  const { control, register, handleSubmit, setError, formState: { errors, isDirty } } = useForm({
+    resolver: zodResolver(userSchema), defaultValues: { email: user.email, username: user.username, current_password: '' },
   })
+  const emailChanged = useWatch({ control, name: 'email' }).trim().toLowerCase() !== user.email
   const update = useMutation({
     mutationFn: async (values: z.infer<typeof userSchema>) => unwrap(await api.PATCH('/api/v1/users/me', {
       body: {
-        ...(values.email !== user.email ? { email: values.email } : {}),
+        ...(emailChanged ? { email: values.email, current_password: values.current_password } : {}),
         ...(values.username !== user.username ? { username: values.username } : {}),
       },
     })),
@@ -40,13 +41,20 @@ function UserDetails({ user }: { user: User }) {
         toast.success('Profile saved')
       }
     },
-    onError: error => showFormError(error, setError, ['email', 'username']),
+    onError: error => showFormError(error, setError, ['email', 'username', 'current_password']),
   })
   return <section className="surface stack">
     <h2>Account details</h2>
-    <form className="stack" noValidate onSubmit={handleSubmit(data => update.mutateAsync(data).catch(() => {}))}>
+    <form className="stack" noValidate onSubmit={handleSubmit(data => {
+      if (emailChanged && !data.current_password) {
+        setError('current_password', { message: 'Enter your current password.' }, { shouldFocus: true })
+        return
+      }
+      return update.mutateAsync(data).catch(() => {})
+    })}>
       <TextField id="profile-user" label="Username" autoComplete="username" error={errors.username?.message} {...register('username')} />
       <TextField id="profile-email" label="Email" type="email" autoComplete="email" error={errors.email?.message} {...register('email')} />
+      {emailChanged && <PasswordField id="profile-current-password" label="Confirm current password" autoComplete="current-password" error={errors.current_password?.message} {...register('current_password')} />}
       <p className="muted">Changing your email signs you out. You can verify the new address after signing back in.</p>
       {errors.root?.message && <Message error>{errors.root.message}</Message>}
       <div><Button disabled={update.isPending || !isDirty} type="submit">Save profile</Button></div>

@@ -14,8 +14,12 @@ export default defineConfig({
     colorScheme: 'light',
     trace: 'off',
     video: 'off',
-    ...devices['Desktop Chrome'],
   },
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    { name: 'webkit', use: { ...devices['Desktop Safari'] } },
+  ],
   webServer: stackUrl ? undefined : {
     command: `npm run dev -- --port ${port}`,
     url: testUrl,

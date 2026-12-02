@@ -34,7 +34,9 @@ original_verify = auth.verify_password
 def connect() -> Any:
     started = time.perf_counter()
     try:
-        return original_connect()
+        connection = original_connect()
+        samples["db_connections_checked_out"].append(pool.checkedout())
+        return connection
     finally:
         samples["db_checkout_ms"].append((time.perf_counter() - started) * 1000)
 
