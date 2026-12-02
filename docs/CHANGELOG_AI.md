@@ -78,7 +78,7 @@ Stabilize SpendWise authentication, financial data, delivery and production veri
 | `.github/workflows/ci.yml` | Pin actions and make the backend verification reusable | Run the same gate on the source revision being released |
 | `.github/workflows/frontend.yml` | Pin actions, make the workflow reusable and check three browser engines | Keep exact-commit frontend verification in the release gate |
 | `.github/workflows/release.yml` | Build, scan, smoke-test and publish immutable image tags and digests | Gate production artifacts on matching backend and frontend results |
-| `README.md` | Merge the backend guide and explain architecture, verification and deployment | Make the root guide the project entry point |
+| `README.md` | Merge the backend guide and summarize architecture, deployment and measured results | Make the root guide the project entry point |
 | `backend/README.md` | Remove the consolidated backend guide | Avoid duplicate local and production instructions |
 | `docker/Dockerfile` | Use a digest-pinned Python 3.12 Alpine base and update its runtime OS packages | Close inherited Debian findings while preserving the locked Python runtime |
 | `docker/Dockerfile.dev` | Disable Uvicorn access logs and automatic forwarded headers | Keep native verification query tokens out of logs |
@@ -96,6 +96,9 @@ Stabilize SpendWise authentication, financial data, delivery and production veri
 | `scripts/run_capacity_test.py` | Measure cold and repeated reports, latency percentiles, successful throughput and resource usage across one running stack | Quantify steady load, shedding and recovery |
 | `tests/load/locustfile.py` | Use verified seeded identities, exact synthetic amounts, stable routes and strict success status checks | Produce meaningful Locust request and error totals |
 | `tests/unit/test_run_capacity_test.py` | Cover latency and container memory parsing | Protect reproducibility of the capacity report |
+| `docs/PERFORMANCE.md` | Record the isolated workload results, metrics and commands | Document local operating limits and recovery from measured evidence |
+| `docs/performance-results.json` | Save structured measurements for the recorded phases | Make the results reviewable without retaining raw logs |
+| `docs/FINAL_VERIFICATION.md` | Record the revisions, checks, findings, file inventory and engineering ratings | Make verification and limits visible to reviewers |
 
 Version-sensitive references include [PostgreSQL locking](https://www.postgresql.org/docs/16/sql-select.html), [transaction isolation](https://www.postgresql.org/docs/16/transaction-iso.html), [Celery periodic work](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), [Nginx header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html), [Playwright Docker](https://playwright.dev/docs/docker), [GitHub reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows), and [GHCR publishing](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images).
 

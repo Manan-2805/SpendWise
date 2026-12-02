@@ -102,6 +102,8 @@ Use `make up` to start the existing Docker images, `make up-build` to rebuild af
 
 Run `make check`, `make frontend-check` and `make frontend-e2e`. Backend verification uses real disposable PostgreSQL and Redis, with an 85% line coverage gate. Frontend checks cover strict types, component tests, contrast and bundle budgets. Playwright exercises desktop and mobile widths, keyboard navigation, themes and the transaction-to-report flow. Generate contracts with `make openapi` and `npm --prefix frontend run api:generate`.
 
+The stabilization run passed 206 backend tests at 88.74% coverage, 31 frontend tests and 9 browser cases. The local four-vCPU WSL 2 benchmark passed at 80 requests/s with 19.17 ms P95. A 20-user Locust run completed 436 requests with zero failures at a slower login ramp. [Verification](docs/FINAL_VERIFICATION.md) · [Benchmark methods and results](docs/PERFORMANCE.md)
+
 CI verifies backend and frontend changes. The production workflow runs both gates again on the `main` commit, scans and smoke-tests the built images, and publishes SHA tags and digests to GHCR when all checks pass. Deploy both images at the same revision or by their recorded digests. [Deployment instructions](docs/DEPLOYMENT.md)
 
 This project is designed for a small self-hosted installation. SMTP acceptance cannot guarantee delivery to an inbox. Protect the PostgreSQL backup, restrict the Redis and database networks, and keep the deployment behind HTTPS. [Threat model](docs/ARCHITECTURE.md)
