@@ -72,7 +72,7 @@ Email and username comparisons and stored values are normalized to lowercase. Us
 
 Celery sends `${FRONTEND_URL}/verify-email?token=…` and `${FRONTEND_URL}/reset-password?token=…` with a URL-encoded, single-use token. The default `FRONTEND_URL` is `http://localhost:3000`. Verification tokens last 24 hours and reset tokens last one hour. The frontend verification route calls the API GET with the token. The frontend reset route submits the token with the new password and confirmation to the API POST.
 
-The Docker development stack sends mail to Mailpit by default. Registration queues the initial verification email. An authenticated verification resend waits for SMTP acceptance and returns a service error on missing configuration, connection failure, or relay rejection. The frontend presents that error in the verification notice. SMTP acceptance cannot confirm inbox delivery. The API keeps link tokens out of responses and stores only their hashes.
+The Docker development stack sends mail to Mailpit by default. Configure an external relay using the [backend setup guide](../backend/README.md#email-delivery). Registration queues the initial verification email. An authenticated verification resend waits for SMTP acceptance and returns a service error on missing configuration, connection failure, or relay rejection. The frontend presents that error in the verification notice. SMTP acceptance cannot confirm inbox delivery. The API keeps link tokens out of responses and stores only their hashes.
 
 ## Lists, dates, and amounts
 
@@ -104,26 +104,3 @@ The limiter uses client address and fixed windows. The default is 200/minute. Au
 - OpenAPI advertises FastAPI's default `HTTPValidationError` with a `detail` array. The runtime `422` validation response uses string `detail`, `code`, and a separate `errors` array. Runtime errors such as `401`, `403`, `404`, and `409` also have route-specific cases that the generated schema does not enumerate.
 - OpenAPI describes `Retry-After` on overload `503` responses. Readiness can return a separate `503` without `Retry-After`, and its current schema only documents `200`.
 - The schema advertises bearer security and points its OAuth token URL at login. Browser cookie auth is supported and login takes JSON.
-
-## Follow-ups
-
-- Disable dotenv loading in the normal test entry points, including the pre-commit test hook, so local environment files cannot affect test runs.
-- Reconcile the generated OpenAPI documentation with the runtime gaps listed above. Preserve existing behavior, including the current header behavior for `429` and readiness `503`.
-
-## Screen gap table
-
-| Screen | Endpoints needed | Status |
-|---|---|---|
-| Register | `POST /auth/register` | OK |
-| Login and logout | `POST /auth/login`, `/auth/refresh`, `/auth/logout`; `GET /auth/me` | OK. Production cookie writes and refresh need the origin configuration above for TLS termination with an HTTP upstream. |
-| Verify email | `GET /auth/verify-email`; `POST /auth/resend-verification` | OK. Live delivery depends on SMTP configuration. |
-| Forgot and reset password | `POST /auth/forgot-password`, `/auth/reset-password` | OK. Live delivery depends on SMTP configuration. |
-| Dashboard | `GET /reports/monthly-summary`, `/reports/category-breakdown`, `/transactions/` | OK |
-| Transactions | `GET` and `POST /transactions/`; `GET`, `PATCH`, and `DELETE /transactions/{id}` | OK |
-| Categories | `GET` and `POST /categories/`; `GET`, `PATCH`, and `DELETE /categories/{id}` | OK |
-| Profile | `GET` and `PATCH /users/me`; `POST /auth/resend-verification` after email change and sign-in | OK |
-| Change password | `POST /auth/change-password` | OK |
-
-### Verification
-
-The integration tests cover refresh rotation and concurrent reuse, cookie origin rejection with and without an explicit origin allowlist, email verification and reset, rate limiting, and overload. Disposable contract probes checked the origin matrix against Granian, both development cookies over HTTP, the category page limit, unverified-user access, transaction field validation and nullable responses, and the email-change response and subsequent login. A response-header test exercised the production branch of the cookie writer. SMTP delivery and the future nginx deployment were outside these checks.

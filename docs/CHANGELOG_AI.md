@@ -1,6 +1,49 @@
 # AI change log
 Every change made by an AI agent: file, what, why. Newest session first.
 
+## 2026-12-02 — `codex/20261202-final-glass` · Transparent UI and external SMTP
+
+Add a public landing page, simplify account screens, and honor the Docker SMTP settings used for real mail.
+
+| File | What changed | Why |
+|---|---|---|
+| `.env.example` | Document optional root SMTP variables | Make relay setup discoverable |
+| `README.md` | Document features, demo access, setup, screenshots, and measured results | Give users a single entry point |
+| `backend/README.md` | Add runtime, mail, test, and deployment instructions | Document backend setup where developers can find it |
+| `frontend/README.md` | Document the frontend routes and workflows | Explain local development and isolated browser tests |
+| `app/core/config.py` | Configure the sender name and automatic development STARTTLS | Support the relay values entered in the root environment file |
+| `app/worker/tasks.py` | Use implicit TLS on port 465 and format the sender header | Support provider endpoints and sender names |
+| `docker-compose.yml` | Map root SMTP variables into the API and worker | Use external SMTP when configured, with Mailpit as the development default |
+| `docker-compose.prod.yml` | Forward the optional sender display name | Make the setting available in production |
+| `docs/DEPENDENCY_CHANGES.md` | Log the approved removal and trim historical audit output | Keep the dependency decisions easy to find |
+| `docs/api-contract.md` | Link the SMTP guide and remove the historical verification matrix | Keep the runtime contract current |
+| `docs/screenshots/frontend/landing.png` | Capture the public landing page | Show the new entry screen |
+| `docs/screenshots/frontend/categories.png` | Refresh the categories capture | Show the transparent table layout |
+| `docs/screenshots/frontend/dashboard-dark.png` | Refresh the dark dashboard capture | Show the current desktop theme |
+| `docs/screenshots/frontend/dashboard-light.png` | Refresh the light dashboard capture | Show the current desktop theme |
+| `docs/screenshots/frontend/sign-in.png` | Refresh the sign-in capture | Show the auth page without the navbar |
+| `docs/screenshots/frontend/transactions-mobile.png` | Refresh the mobile transactions capture | Show the workspace controls at phone width |
+| `frontend/e2e/spendwise.spec.ts` | Cover the landing page, guest layout, and sign-out placement | Catch navigation and transparency regressions |
+| `frontend/playwright.config.ts` | Use the selected isolated test port | Avoid conflicts with Docker on port 3000 |
+| `frontend/scripts/e2e-backend.mjs` | Allocate a free frontend port | Run the browser suite while the demo remains online |
+| `frontend/src/app/LandingPage.tsx` | Compose a feature overview and example summary using the existing Button and icons | Introduce the app before sign-in |
+| `frontend/src/app/Layouts.tsx` | Move icon-only sign-out beside theme controls and simplify guest layout | Give account actions a consistent location |
+| `frontend/src/app/router.tsx` | Route the landing page at `/` and the dashboard at `/overview` | Make the home page public |
+| `frontend/src/components/ui/chart.tsx` | Apply the shared glass treatment to the tooltip | Match the app surfaces |
+| `frontend/src/components/ui/dialog.tsx` | Replace the tinted overlay with blur | Match the transparent theme |
+| `frontend/src/components/ui/input.tsx` | Remove dark input fill | Keep both themes transparent |
+| `frontend/src/components/ui/sheet.tsx` | Replace the tinted overlay with blur | Match the transparent theme |
+| `frontend/src/components/ui/sonner.tsx` | Make toast backgrounds transparent | Match the shared glass surfaces |
+| `frontend/src/components/ui/table.tsx` | Use a border accent to indicate row states | Keep table rows clear of fill colors |
+| `frontend/src/features/auth/AuthPages.tsx` | Redirect successful authentication to `/overview` | Open the signed-in dashboard |
+| `frontend/src/styles.css` | Apply clear blur, semantic borders, hidden scrollbar chrome, and responsive landing and auth layouts | Preserve scrolling and visible focus with transparent surfaces |
+| `pyproject.toml` | Remove the unused `python-multipart` declaration | The API accepts JSON |
+| `tests/unit/test_worker_tasks.py` | Assert SMTP transport, authentication, and sender header | Verify provider configuration without sending live mail |
+| `uv.lock` | Remove the unused parser without changing retained versions | Keep installs reproducible |
+| `docs/CHANGELOG_AI.md` | Record the session and verification references | Preserve the change history |
+
+SMTP configuration references. [Docker Compose interpolation](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/) · [Python SMTP client](https://docs.python.org/3/library/smtplib.html)
+
 ## 2026-11-24 — `codex/20261124-glass-and-verification` · Icy-blue finish
 
 Apply the requested blue glass palette and clarify the settings needed for external SMTP delivery.

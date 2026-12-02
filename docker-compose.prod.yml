@@ -27,6 +27,7 @@ x-runtime: &runtime
     SMTP_USERNAME: ${SPENDWISE_SMTP_USERNAME:-}
     SMTP_PASSWORD: ${SPENDWISE_SMTP_PASSWORD:-}
     SMTP_FROM: ${SPENDWISE_SMTP_FROM:-}
+    SMTP_FROM_NAME: ${SPENDWISE_SMTP_FROM_NAME:-}
   restart: unless-stopped
 
 services:

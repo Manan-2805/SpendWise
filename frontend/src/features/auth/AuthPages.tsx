@@ -40,7 +40,7 @@ export function LoginPage() {
   const login = useMutation({ mutationFn: async (body: z.infer<typeof loginSchema>) => {
     await discardSessionBody(await api.POST('/api/v1/auth/login', { body, parseAs: 'stream' }))
     await loadSignedInUser()
-  }, onSuccess: () => { void navigate('/', { replace: true }) },
+  }, onSuccess: () => { void navigate('/overview', { replace: true }) },
   onError: error => showFormError(error, setError, ['email', 'password']) })
 
   return <GuestPage title="Sign in" text="See what came in, what went out, and where you stand.">
@@ -64,7 +64,7 @@ export function RegisterPage() {
   const mutation = useMutation({ mutationFn: async (body: z.infer<typeof registerSchema>) => {
     await discardSessionBody(await api.POST('/api/v1/auth/register', { body, parseAs: 'stream' }))
     await loadSignedInUser()
-  }, onSuccess: () => { void navigate('/', { replace: true }) },
+  }, onSuccess: () => { void navigate('/overview', { replace: true }) },
   onError: error => showFormError(error, setError, ['email', 'username', 'password', 'confirm_password'], 'confirm_password') })
   return <GuestPage title="Create an account" text="Start a personal ledger for your everyday spending.">
     <form className="stack" method="post" autoComplete="on" noValidate onSubmit={handleSubmit(data => mutation.mutateAsync(data).catch(() => {}))}>
@@ -149,6 +149,6 @@ export function VerifyPage() {
         {verify.isPending ? 'Verifying…' : 'Verify email'}
       </Button> : <Message error>Open the verification link from your email to continue.</Message>}
     {verify.isError && <Message error>{verify.error.message}</Message>}
-    <Link className="sw-link" to="/">Go to SpendWise</Link>
+    <Link className="sw-link" to="/overview">Go to SpendWise</Link>
   </GuestPage>
 }

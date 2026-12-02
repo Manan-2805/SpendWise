@@ -2,8 +2,10 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from app.core.config import settings
 from app.models.user import User
 from app.worker.tasks import (
+    _send_email,
     cleanup_expired_tokens,
     export_audit_logs,
     generate_monthly_report,
@@ -11,6 +13,36 @@ from app.worker.tasks import (
     send_password_reset_email,
     send_verification_email,
 )
+
+
+@pytest.mark.parametrize("port, uses_starttls", [(587, True), (465, False)])
+def test_smtp_uses_provider_transport_and_sender_name(
+    monkeypatch: pytest.MonkeyPatch, port: int, uses_starttls: bool
+) -> None:
+    monkeypatch.setattr(settings, "SMTP_HOST", "smtp.example.test")
+    monkeypatch.setattr(settings, "SMTP_PORT", port)
+    monkeypatch.setattr(settings, "SMTP_STARTTLS", True)
+    monkeypatch.setattr(settings, "SMTP_USERNAME", "sender")
+    monkeypatch.setattr(settings, "SMTP_PASSWORD", "example")
+    monkeypatch.setattr(settings, "SMTP_FROM", "sender@example.test")
+    monkeypatch.setattr(settings, "SMTP_FROM_NAME", "SpendWise")
+
+    with (
+        patch("app.worker.tasks.smtplib.SMTP") as smtp,
+        patch("app.worker.tasks.smtplib.SMTP_SSL") as smtp_ssl,
+    ):
+        _send_email("recipient@example.test", "Verify email", "verify-email", "example")
+
+    selected, skipped = (smtp, smtp_ssl) if uses_starttls else (smtp_ssl, smtp)
+    selected.assert_called_once()
+    skipped.assert_not_called()
+    client = selected.return_value.__enter__.return_value
+    assert client.starttls.called is uses_starttls
+    client.login.assert_called_once_with("sender", "example")
+    assert (
+        client.send_message.call_args.args[0]["From"]
+        == "SpendWise <sender@example.test>"
+    )
 
 
 @pytest.mark.asyncio

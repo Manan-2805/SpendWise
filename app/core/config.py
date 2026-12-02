@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     SMTP_USERNAME: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
-    SMTP_STARTTLS: bool = True
+    SMTP_FROM_NAME: str = ""
+    SMTP_STARTTLS: bool | Literal["auto"] = True
     TRACING_CONSOLE: bool = False
 
     RATE_LIMIT_DEFAULT: str = "200/minute"
@@ -85,6 +86,12 @@ class Settings(BaseSettings):
     def async_database_url(self) -> str:
         return self.ASYNC_DATABASE_URL
 
+    @property
+    def smtp_uses_starttls(self) -> bool:
+        if self.SMTP_STARTTLS == "auto":
+            return self.SMTP_HOST != "mailpit"
+        return self.SMTP_STARTTLS
+
     @model_validator(mode="after")
     def validate_secret_key_strength(self) -> "Settings":
         if self.ENVIRONMENT == "production":
@@ -92,8 +99,10 @@ class Settings(BaseSettings):
                 raise ValueError("DEBUG must be disabled in production.")
             if "*" in self.CORS_ORIGINS or "*" in self.TRUSTED_HOSTS:
                 raise ValueError("Production origins and hosts must be explicit.")
-            if self.SMTP_HOST and not self.SMTP_STARTTLS:
-                raise ValueError("SMTP_STARTTLS must be enabled in production.")
+            if self.SMTP_HOST and self.SMTP_PORT != 465 and not self.smtp_uses_starttls:
+                raise ValueError(
+                    "SMTP_STARTTLS must be enabled in production unless using port 465."
+                )
             key = self.SECRET_KEY
             if (
                 len(key) != 64

@@ -1,6 +1,8 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const stackUrl = process.env.SPENDWISE_E2E_BASE_URL
+const port = Number(process.env.SPENDWISE_E2E_PORT ?? 3000)
+const testUrl = `http://localhost:${port}`
 
 export default defineConfig({
   testDir: './e2e',
@@ -8,15 +10,15 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: stackUrl ?? 'http://localhost:3000',
+    baseURL: stackUrl ?? testUrl,
     colorScheme: 'light',
     trace: 'off',
     video: 'off',
     ...devices['Desktop Chrome'],
   },
   webServer: stackUrl ? undefined : {
-    command: 'npm run dev',
-    url: 'http://localhost:3000',
+    command: `npm run dev -- --port ${port}`,
+    url: testUrl,
     reuseExistingServer: false,
     timeout: 30_000,
   },
