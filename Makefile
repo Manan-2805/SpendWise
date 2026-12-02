@@ -82,7 +82,7 @@ worker: prepare-dev  ## Start the local Celery worker
 
 .PHONY: dev
 dev: prepare-dev  ## Run development server with reload
-	@$(DEV_SETTINGS) $(UV) run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers --reload --reload-dir app
+	@$(DEV_SETTINGS) $(UV) run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --reload --reload-dir app
 
 .PHONY: run
 run: prepare-dev  ## Run Granian locally with development settings

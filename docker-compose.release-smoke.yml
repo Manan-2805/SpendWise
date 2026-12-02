@@ -1,0 +1,27 @@
+# Disposable services for running published-image smoke checks locally and in CI.
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: spendwise_smoke
+      POSTGRES_USER: spendwise_smoke
+      POSTGRES_PASSWORD: ${SMOKE_DATABASE_PASSWORD:?Run scripts/smoke_production.sh}
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "spendwise_smoke", "-d", "spendwise_smoke"]
+      interval: 1s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--requirepass", "${SMOKE_REDIS_PASSWORD:?Run scripts/smoke_production.sh}", "--save", "", "--appendonly", "no"]
+    environment:
+      REDISCLI_AUTH: ${SMOKE_REDIS_PASSWORD:?Run scripts/smoke_production.sh}
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 20

@@ -1,28 +1,22 @@
 # tests/load/locustfile.py
-"""
-Locust Load Testing Script for SpendWise API.
+"""Mixed Locust workload for verified synthetic accounts in a disposable stack."""
 
-Supports two concurrent user profiles:
-1. SpendWiseStandardUser (Weight: 3): Performs transactional CRUD operations.
-   - 70% probability: uses pre-seeded users (loadtest_user_1 to 100) to test
-     concurrency on high-volume data.
-   - 30% probability: registers a new dynamic user using Faker to test
-     onboarding and fresh CRUD workflows.
-2. SpendWiseReportHeavyUser (Weight: 1): Read-only dashboards querying summaries,
-   breakdowns, and trends on the pre-seeded 10,000+ transactions.
-
-Usage (Automated via Makefile):
-  make load-test users=100 rate=10 time=60s
-"""
-
+import os
 import random
 from datetime import date, timedelta
+from itertools import count
 from typing import Any
+from uuid import uuid4
 
-from faker import Faker
 from locust import HttpUser, between, task
+from locust.exception import StopUser
 
-fake = Faker()
+user_numbers = count(1)
+
+
+def amount() -> str:
+    cents = random.randint(500, 50_000)
+    return f"{cents // 100}.{cents % 100:02d}"
 
 
 class SpendWiseBaseUser(HttpUser):
@@ -34,14 +28,11 @@ class SpendWiseBaseUser(HttpUser):
     def on_start(self) -> None:
         self.categories: list[dict[str, Any]] = []
         self.transactions: list[dict[str, Any]] = []
-        self.auth_token: str = ""
-
-        # Abstract method implemented by child classes
-        self.authenticate_user()
+        prefix = os.getenv("SPENDWISE_LOCUST_PREFIX", "capacity_user_")
+        offset = int(os.getenv("SPENDWISE_LOCUST_FIRST_USER", "0"))
+        if not self.execute_login(f"{prefix}{offset + next(user_numbers)}@example.com"):
+            raise StopUser()
         self.load_categories()
-
-    def authenticate_user(self) -> None:
-        raise NotImplementedError
 
     def load_categories(self) -> None:
         """Fetch categories available to the authenticated user."""
@@ -50,7 +41,7 @@ class SpendWiseBaseUser(HttpUser):
                 response.success()
                 self.categories = response.json()
             else:
-                response.failure(f"Failed to load categories: {response.text}")
+                response.failure(f"Category list HTTP {response.status_code}")
 
     def execute_login(self, email: str) -> bool:
         """Helper to login as a pre-seeded user (password: SecurePassword123!)."""
@@ -63,7 +54,7 @@ class SpendWiseBaseUser(HttpUser):
                 # Cookies are automatically stored in the HTTP client session
                 return True
             else:
-                response.failure(f"Login failed for {email}: {response.text}")
+                response.failure(f"Login HTTP {response.status_code}")
                 return False
 
 
@@ -71,32 +62,6 @@ class SpendWiseStandardUser(SpendWiseBaseUser):
     """Standard transactional user creating categories and transactions."""
 
     weight = 3
-
-    def authenticate_user(self) -> None:
-        # 70% chance to act as an existing pre-seeded user, 30% chance to register a new user
-        if random.random() < 0.70:
-            user_idx = random.randint(1, 100)
-            email = f"loadtest_user_{user_idx}@example.com"
-            self.execute_login(email)
-        else:
-            # Register a new dynamic user
-            email = f"loadtest_{fake.uuid4()[:8]}@example.com"
-            username = f"user_{fake.uuid4()[:8]}"
-            password = "SecurePassword123!"
-
-            payload = {
-                "email": email,
-                "username": username,
-                "password": password,
-                "confirm_password": password,
-            }
-            with self.client.post(
-                "/api/v1/auth/register", json=payload, catch_response=True
-            ) as response:
-                if response.status_code == 201:
-                    response.success()
-                else:
-                    response.failure(f"Dynamic signup failed: {response.text}")
 
     # --- Categories Tasks ---
 
@@ -108,8 +73,8 @@ class SpendWiseStandardUser(SpendWiseBaseUser):
     def create_category(self) -> None:
         types = ["income", "expense", "both"]
         cat_payload = {
-            "name": f"Cat_{fake.word()[:12]}_{random.randint(100, 999)}",
-            "description": fake.sentence(nb_words=5),
+            "name": f"Load {uuid4().hex[:12]}",
+            "description": "Synthetic load test category",
             "icon": "food",
             "color": "#FF6B6B",
             "type": random.choice(types),
@@ -142,10 +107,9 @@ class SpendWiseStandardUser(SpendWiseBaseUser):
 
         category = random.choice(self.categories)
         t_type = "expense" if category["type"] == "both" else category["type"]
-        amount = round(random.uniform(5.0, 500.0), 2)
         payload = {
-            "amount": str(amount),
-            "description": f"Purchase {fake.word()}",
+            "amount": amount(),
+            "description": "Synthetic load test purchase",
             "transaction_date": date.today().isoformat(),
             "category_id": category["id"],
             "type": t_type,
@@ -167,11 +131,14 @@ class SpendWiseStandardUser(SpendWiseBaseUser):
         if not self.transactions:
             return
         tx = random.choice(self.transactions)
-        payload = {"amount": str(round(random.uniform(5.0, 500.0), 2))}
+        payload = {"amount": amount()}
         with self.client.patch(
-            f"/api/v1/transactions/{tx['id']}", json=payload, catch_response=True
+            f"/api/v1/transactions/{tx['id']}",
+            name="/api/v1/transactions/[id]",
+            json=payload,
+            catch_response=True,
         ) as response:
-            if response.status_code in (200, 404):
+            if response.status_code == 200:
                 response.success()
             else:
                 response.failure(f"Update transaction failed: {response.text}")
@@ -182,9 +149,11 @@ class SpendWiseStandardUser(SpendWiseBaseUser):
             return
         tx = self.transactions.pop(random.randint(0, len(self.transactions) - 1))
         with self.client.delete(
-            f"/api/v1/transactions/{tx['id']}", catch_response=True
+            f"/api/v1/transactions/{tx['id']}",
+            name="/api/v1/transactions/[id]",
+            catch_response=True,
         ) as response:
-            if response.status_code in (204, 404):
+            if response.status_code == 204:
                 response.success()
             else:
                 response.failure(f"Delete transaction failed: {response.text}")
@@ -195,24 +164,22 @@ class SpendWiseReportHeavyUser(SpendWiseBaseUser):
 
     weight = 1
 
-    def authenticate_user(self) -> None:
-        # Always use one of the pre-seeded volume data accounts
-        user_idx = random.randint(1, 100)
-        email = f"loadtest_user_{user_idx}@example.com"
-        self.execute_login(email)
-
     @task(10)
     def get_monthly_summary(self) -> None:
         year = date.today().year
         month = random.randint(1, 12)
-        self.client.get(f"/api/v1/reports/monthly-summary?year={year}&month={month}")
+        self.client.get(
+            f"/api/v1/reports/monthly-summary?year={year}&month={month}",
+            name="/api/v1/reports/monthly-summary",
+        )
 
     @task(10)
     def get_category_breakdown(self) -> None:
         date_to = date.today()
         date_from = date_to - timedelta(days=90)
         self.client.get(
-            f"/api/v1/reports/category-breakdown?date_from={date_from}&date_to={date_to}&type=expense"
+            f"/api/v1/reports/category-breakdown?date_from={date_from}&date_to={date_to}&type=expense",
+            name="/api/v1/reports/category-breakdown",
         )
 
     @task(10)
@@ -220,7 +187,8 @@ class SpendWiseReportHeavyUser(SpendWiseBaseUser):
         date_to = date.today()
         date_from = date_to - timedelta(days=180)
         self.client.get(
-            f"/api/v1/reports/balance-trend?date_from={date_from}&date_to={date_to}"
+            f"/api/v1/reports/balance-trend?date_from={date_from}&date_to={date_to}",
+            name="/api/v1/reports/balance-trend",
         )
 
     @task(5)
@@ -230,5 +198,5 @@ class SpendWiseReportHeavyUser(SpendWiseBaseUser):
 
     @task(1)
     def check_health(self) -> None:
-        self.client.get("/health")
-        self.client.get("/health/ready")
+        self.client.get("/api/v1/health/live")
+        self.client.get("/api/v1/health/ready")

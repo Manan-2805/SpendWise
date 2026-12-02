@@ -1,6 +1,23 @@
 # Dependency changes
 Every package add, upgrade, or removal: package, version, why, approved by me (date).
 
+## 2026-12-02 · Patch production OS layers
+
+The owner approved production base image and OS package updates on 2026-12-02 after Trivy blocked both images. The Python and npm dependency locks are unchanged.
+
+| Image or package | Before | Verified build version | Reason |
+| --- | --- | --- | --- |
+| Backend Python base | Python 3.12 on Debian Bookworm slim | Python 3.12.16 on Alpine 3.24, digest `c5ba3deef00c…` | Remove inherited Debian package findings while keeping the interpreter and locked application dependencies |
+| Backend `libapk`, `apk-tools` | `3.0.9-r0` | `3.0.11-r0` | Apply the current Alpine 3.24 runtime patches |
+| Backend and frontend `libcrypto3`, `libssl3` | `3.5.9-r0` | `3.5.10-r0` | Resolve OpenSSL findings in both runtime images |
+| Backend `libffi` | `3.5.2-r1` | `3.8.2-r0` | Apply the current Alpine 3.24 runtime patches |
+| Backend `krb5-libs` | `1.22.2-r1` | `1.22.3-r0` | Patch the inherited Kerberos libraries |
+| Backend `zlib` | `1.3.2-r1` | `1.4-r0` | Patch the inherited compression library |
+| Backend `busybox`, `ssl_client`, `busybox-binsh` | `1.37.0-r31` | `1.37.0-r32` | Apply the current Alpine 3.24 runtime patches |
+| Frontend `libxml2` | `2.13.9-r2` | `2.13.9-r5` | Resolve libxml2 findings in the Nginx layer |
+
+The version transitions for backend APK packages start from the selected Alpine base. [Official Python images](https://github.com/docker-library/official-images/blob/master/library/python) · [Alpine security data](https://secdb.alpinelinux.org/)
+
 ## 2026-12-02 · Remove unused multipart parser
 
 The user approved removing `python-multipart` 0.0.34. SpendWise receives JSON and has no multipart upload or form parsing routes.

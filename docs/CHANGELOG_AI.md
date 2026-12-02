@@ -7,7 +7,7 @@ Stabilize SpendWise authentication, financial data, delivery and production veri
 
 | File | What changed | Why |
 |---|---|---|
-| `Makefile` | Run native Beat with the worker and disable server-level forwarding-header trust | Keep local email drains active and the app responsible for trusted client IPs |
+| `Makefile` | Run native Beat with the worker and disable proxy processing and query-bearing access logs in Uvicorn | Keep local email delivery active and credential URLs out of access logs |
 | `app/api/deps.py` | Check refresh families and map database connection failures | Reject revoked sessions and preserve credentials during outages |
 | `app/api/v1/endpoints/auth.py` | Revoke only the current session and return 401 for missing refresh credentials | Keep other sessions usable and distinguish expiry from transient recovery failures |
 | `app/api/v1/endpoints/users.py` | Require password confirmation and rate-limit sensitive profile operations | Protect email changes, password updates and account deletion |
@@ -41,7 +41,7 @@ Stabilize SpendWise authentication, financial data, delivery and production veri
 | `docs/api-contract.md` | Document mail outbox and persisted currency behavior | Match the application API |
 | `docs/openapi.json` | Regenerate the account API schema | Synchronize published endpoint and model contracts |
 | `frontend/README.md` | Document the three Playwright browser projects | Make browser-specific checks reproducible |
-| `frontend/Dockerfile` | Remove the build-time currency argument | Share one runtime-configurable frontend image |
+| `frontend/Dockerfile` | Remove the build-time currency argument, pin the base digests and patch runtime OpenSSL and libxml2 | Keep the image reusable and close the base image findings |
 | `frontend/e2e/spendwise.spec.ts` | Exercise the external theme bootstrap and supported browser checks | Verify responsive, accessible behavior with the production CSP setup |
 | `frontend/eslint.config.js` | Lint the theme script with browser globals | Keep the production bootstrap covered by frontend lint |
 | `frontend/index.html` | Load the theme script from the same origin | Support the frontend script CSP without changing the glass UI |
@@ -75,8 +75,29 @@ Stabilize SpendWise authentication, financial data, delivery and production veri
 | `tests/unit/test_services/test_user_service.py` | Remove a zero-byte placeholder | Keep user verification in the actual unit suite |
 | `tests/unit/test_user_service.py` | Populate the persisted currency in profile fixtures | Keep tests representative of committed user records |
 | `docs/CHANGELOG_AI.md` | Record stabilization changes and references | Keep an auditable file-level history |
+| `.github/workflows/ci.yml` | Pin actions and make the backend verification reusable | Run the same gate on the source revision being released |
+| `.github/workflows/frontend.yml` | Pin actions, make the workflow reusable and check three browser engines | Keep exact-commit frontend verification in the release gate |
+| `.github/workflows/release.yml` | Build, scan, smoke-test and publish immutable image tags and digests | Gate production artifacts on matching backend and frontend results |
+| `README.md` | Merge the backend guide and explain architecture, verification and deployment | Make the root guide the project entry point |
+| `backend/README.md` | Remove the consolidated backend guide | Avoid duplicate local and production instructions |
+| `docker/Dockerfile` | Use a digest-pinned Python 3.12 Alpine base and update its runtime OS packages | Close inherited Debian findings while preserving the locked Python runtime |
+| `docker/Dockerfile.dev` | Disable Uvicorn access logs and automatic forwarded headers | Keep native verification query tokens out of logs |
+| `docker-compose.prod.yml` | Consume explicit image references and configure proxy trust, worker readiness and retention | Run independently built artifacts with production settings |
+| `docker-compose.release-smoke.yml` | Define disposable PostgreSQL and Redis for image verification | Check the runtime images without connecting to production services |
+| `docs/ARCHITECTURE.md` | Record the threat model and operational decisions | Make risks and compatibility trade-offs reviewable |
+| `docs/DEPLOYMENT.md` | Document registry deployment, TLS trust, monitoring and rollback | Make the production path and migration expectations reproducible |
+| `docs/DEPENDENCY_CHANGES.md` | Log approved production image and OS package changes | Record versions and reasons without changing application dependency locks |
+| `docs/RESTORE.md` | Document encrypted backup handling, retention and disposable verification | Give operators a recovery procedure and explicit deletion policy |
+| `scripts/postgres_backup.sh` | Dump and restore through PostgreSQL client tools | Automate validated archives and transactional restore |
+| `scripts/restore_drill.sh` | Migrate a previous schema and compare a restored fixture | Verify data and denomination preservation |
+| `scripts/smoke_production.sh` | Exercise image startup, user isolation, headers, reporting and rate limiting | Verify the production stack in a disposable environment |
+| `docker-compose.capacity.yml` | Set explicit PostgreSQL and Redis resource limits | Keep synthetic capacity testing bounded and comparable |
+| `scripts/capacity_observability.py` | Record peak API pool checkout counts | Separate connection pressure from observed latency |
+| `scripts/run_capacity_test.py` | Measure cold and repeated reports, latency percentiles, successful throughput and resource usage across one running stack | Quantify steady load, shedding and recovery |
+| `tests/load/locustfile.py` | Use verified seeded identities, exact synthetic amounts, stable routes and strict success status checks | Produce meaningful Locust request and error totals |
+| `tests/unit/test_run_capacity_test.py` | Cover latency and container memory parsing | Protect reproducibility of the capacity report |
 
-Version-sensitive references include [PostgreSQL locking](https://www.postgresql.org/docs/16/sql-select.html), [transaction isolation](https://www.postgresql.org/docs/16/transaction-iso.html), [Celery periodic work](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), [Nginx header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html), and [Playwright Docker](https://playwright.dev/docs/docker).
+Version-sensitive references include [PostgreSQL locking](https://www.postgresql.org/docs/16/sql-select.html), [transaction isolation](https://www.postgresql.org/docs/16/transaction-iso.html), [Celery periodic work](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), [Nginx header inheritance](https://nginx.org/en/docs/http/ngx_http_headers_module.html), [Playwright Docker](https://playwright.dev/docs/docker), [GitHub reusable workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows), and [GHCR publishing](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images).
 
 ## 2026-12-02 — `codex/20261202-final-glass` · Transparent UI and external SMTP
 
