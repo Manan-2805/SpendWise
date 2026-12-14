@@ -1,0 +1,80 @@
+name: Production images
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    uses: ./.github/workflows/ci.yml
+  frontend:
+    uses: ./.github/workflows/frontend.yml
+  release:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: production-image-publication
+      cancel-in-progress: false
+    env:
+      TRIVY_IMAGE: aquasec/trivy@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e # 0.70.0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build both release images
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "IMAGE_PREFIX=$image" >> "$GITHUB_ENV"
+          for component in backend frontend; do
+            args=(-f docker/Dockerfile .)
+            if [[ "$component" == frontend ]]; then args=(-f frontend/Dockerfile frontend); fi
+            docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              -t "$image-$component:$GITHUB_SHA" "${args[@]}"
+          done
+      - name: Scan final images
+        run: |
+          mkdir -p "$RUNNER_TEMP/spendwise-scan/cache"
+          for component in backend frontend; do
+            docker save "$IMAGE_PREFIX-$component:$GITHUB_SHA" -o "$RUNNER_TEMP/spendwise-scan/image.tar"
+            docker run --rm -v "$RUNNER_TEMP/spendwise-scan:/scan" "$TRIVY_IMAGE" \
+              image --cache-dir /scan/cache --input /scan/image.tar \
+              --scanners vuln --severity HIGH,CRITICAL --exit-code 1
+          done
+      - name: Smoke-test the two scanned images
+        run: bash scripts/smoke_production.sh "$IMAGE_PREFIX-backend:$GITHUB_SHA" "$IMAGE_PREFIX-frontend:$GITHUB_SHA"
+      - name: Publish SHA tags and record digests
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          backend="$IMAGE_PREFIX-backend"
+          frontend="$IMAGE_PREFIX-frontend"
+          for image in "$backend" "$frontend"; do
+            if ! docker buildx imagetools inspect "$image:$GITHUB_SHA" >/dev/null 2>&1; then
+              docker push "$image:$GITHUB_SHA"
+            fi
+          done
+          backend_digest=$(docker buildx imagetools inspect "$backend:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+          frontend_digest=$(docker buildx imagetools inspect "$frontend:$GITHUB_SHA" --format '{{.Manifest.Digest}}')
+          jq -n --arg revision "$GITHUB_SHA" --arg backend "$backend@$backend_digest" \
+            --arg frontend "$frontend@$frontend_digest" '{revision: $revision, backend: $backend, frontend: $frontend}' \
+            | tee release-images.json >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]; then
+            docker buildx imagetools create --prefer-index=false --tag "$backend:latest" "$backend@$backend_digest"
+            docker buildx imagetools create --prefer-index=false --tag "$frontend:latest" "$frontend@$frontend_digest"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-images
+          path: release-images.json
+          if-no-files-found: error

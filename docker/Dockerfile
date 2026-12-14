@@ -1,14 +1,15 @@
-FROM python:3.12-slim-bookworm AS builder
+# syntax=docker/dockerfile:1
+FROM python:3.12.16-alpine3.24@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 AS builder
 WORKDIR /app
-COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d /uv /usr/local/bin/uv
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-FROM python:3.12-slim-bookworm AS production
+FROM python:3.12.16-alpine3.24@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89 AS production
 WORKDIR /app
-RUN groupadd --gid 1001 appgroup \
-    && useradd --uid 1001 --gid appgroup --no-create-home appuser \
-    && install -d -o appuser -g appgroup /var/lib/spendwise
+RUN apk upgrade --no-cache \
+    && addgroup -S -g 1001 appgroup \
+    && adduser -S -D -H -u 1001 -G appgroup appuser
 COPY --from=builder /app/.venv /app/.venv
 COPY app app
 COPY alembic alembic

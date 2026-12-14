@@ -5,9 +5,10 @@ import { displayDate } from '@/lib/dates'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Button } from '@/components/ui/button'
 
-export function TransactionTable({ items, categories, actions }: {
+export function TransactionTable({ items, categories, currency, actions }: {
   items: Transaction[]
   categories: Category[]
+  currency?: string
   actions?: (item: Transaction, action: 'edit' | 'delete', opener: HTMLButtonElement) => void
 }) {
   const names = new Map(categories.map(item => [item.id, item.name]))
@@ -31,7 +32,7 @@ export function TransactionTable({ items, categories, actions }: {
           </TableCell>
           <TableCell className="transaction-detail">{category}</TableCell>
           <TableCell className="transaction-detail">{date}</TableCell>
-          <TableCell className={`amount-cell numbers ${item.type}`}><span className="sr-only">{type} </span>{sign}{formatAmount(item.amount)}</TableCell>
+          <TableCell className={`amount-cell numbers ${item.type}`}><span className="sr-only">{type} </span>{sign}{formatAmount(item.amount, currency)}</TableCell>
           {actions && <TableCell><div className="transaction-actions">
             <Button variant="ghost" size="icon" aria-label={`Edit ${label}`} onClick={event => actions(item, 'edit', event.currentTarget)}><Pencil aria-hidden="true" /></Button>
             <Button variant="ghost" size="icon" aria-label={`Delete ${label}`} onClick={event => actions(item, 'delete', event.currentTarget)}><Trash2 aria-hidden="true" /></Button>

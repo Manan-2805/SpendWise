@@ -6,7 +6,7 @@ import type { CategoryShare } from './queries'
 
 const chartConfig = { share: { label: 'Share', color: 'var(--focus)' } }
 
-export function CategoryChart({ entries }: { entries: CategoryShare[] }) {
+export function CategoryChart({ entries, currency }: { entries: CategoryShare[]; currency?: string }) {
   const plot = useMemo(() => entries.slice(0, 8).map(entry => ({
     category: entry.category_name,
     share: entry.percentage,
@@ -27,7 +27,7 @@ export function CategoryChart({ entries }: { entries: CategoryShare[] }) {
       <thead><tr><th className="text-left" scope="col">Category</th><th className="text-right" scope="col">Amount</th><th className="text-right" scope="col">Share</th></tr></thead>
       <tbody>{entries.map(entry => <tr className="border-t border-border" key={entry.category_id ?? 'uncategorized'}>
         <th className="py-2 text-left font-medium" scope="row">{entry.category_name}</th>
-        <td className="numbers text-right">{formatAmount(entry.total)}</td>
+        <td className="numbers text-right">{formatAmount(entry.total, currency)}</td>
         <td className="numbers text-right">{new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(entry.percentage)}%</td>
       </tr>)}</tbody>
     </table>

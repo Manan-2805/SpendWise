@@ -16,14 +16,14 @@ import ProfilePage from '@/features/profile/ProfilePage'
 import type { Category, Transaction, User } from '@/lib/api/client'
 
 const base = 'http://localhost:3000/api/v1'
-const server = setupServer()
+const server = setupServer(http.get(base + '/auth/me', () => HttpResponse.json(user)))
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterAll(() => server.close())
 afterEach(() => { cleanup(); queryClient.clear(); server.resetHandlers() })
 
 const date = '2026-11-14'
 const user: User = {
-  id: 7, email: 'ledger@example.com', username: 'ledger', created_at: date, is_active: true, is_verified: true,
+  id: 7, email: 'ledger@example.com', username: 'ledger', created_at: date, is_active: true, is_verified: true, currency: 'XXX',
 }
 const category: Category = {
   id: 42, name: 'Studio', type: 'expense', color: null, user_id: 7, created_at: date, updated_at: date,
@@ -259,13 +259,19 @@ describe('feature flows', () => {
   it('sends the user back to login after a changed email', async () => {
     server.use(
       http.get(base + '/users/me', () => HttpResponse.json(user)),
-      http.patch(base + '/users/me', () => HttpResponse.json({ ...user, email: 'updated@example.com', is_verified: false })),
+      http.patch(base + '/users/me', async ({ request }) => {
+        expect(await request.json()).toEqual({ email: 'updated@example.com', current_password: 'ExamplePass123!' })
+        return HttpResponse.json({ ...user, email: 'updated@example.com', is_verified: false })
+      }),
     )
     show('/profile', <ProfilePage />)
     const input = userEvent.setup()
     const email = await screen.findByLabelText('Email')
     await input.clear(email)
     await input.type(email, 'updated@example.com')
+    await input.click(screen.getByRole('button', { name: 'Save profile' }))
+    expect(await screen.findByText('Enter your current password.')).toBeVisible()
+    await input.type(screen.getByLabelText('Confirm current password'), 'ExamplePass123!')
     await input.click(screen.getByRole('button', { name: 'Save profile' }))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible()
     expect(screen.getByLabelText('Email')).toHaveValue('updated@example.com')

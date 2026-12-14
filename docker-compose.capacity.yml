@@ -1,6 +1,8 @@
 services:
   capacity-postgres:
     image: postgres:16-alpine
+    cpus: 1.5
+    mem_limit: 768m
     labels:
       com.spendwise.disposable: capacity
     environment:
@@ -19,6 +21,8 @@ services:
 
   capacity-redis:
     image: redis:7-alpine
+    cpus: 0.5
+    mem_limit: 192m
     labels:
       com.spendwise.disposable: capacity
     command: ["redis-server", "--appendonly", "yes"]

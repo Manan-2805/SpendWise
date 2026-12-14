@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Revoke all active tokens for the user and clear HttpOnly cookies.
+         * @description Revoke the active session and clear HttpOnly cookies.
          */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
@@ -471,6 +471,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountDeleteRequest */
+        AccountDeleteRequest: {
+            /** Current Password */
+            current_password: string;
+        };
         /** BalanceTrendResponse */
         BalanceTrendResponse: {
             /** Balance */
@@ -870,6 +875,11 @@ export interface components {
              */
             created_at: string;
             /**
+             * Currency
+             * @description Persisted account currency, or XXX for unlabelled amounts
+             */
+            currency: string;
+            /**
              * Email
              * Format: email
              */
@@ -888,6 +898,8 @@ export interface components {
          * @description PATCH /users/me — all fields optional.
          */
         UserUpdate: {
+            /** Current Password */
+            current_password?: string | null;
             /** Email */
             email?: string | null;
             /** Username */
@@ -1996,7 +2008,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeleteRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {
@@ -2004,6 +2020,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description The API is temporarily at capacity. */
             503: {

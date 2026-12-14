@@ -78,11 +78,11 @@ openapi:  ## Export the canonical API schema without starting services
 		$(UV) --no-cache run --no-sync python -B -c 'import json; from pathlib import Path; from app.main import app; Path("openapi.json").write_text(json.dumps(app.openapi(), indent=2, sort_keys=True) + "\n", encoding="utf-8")'
 
 worker: prepare-dev  ## Start the local Celery worker
-	@$(DEV_SETTINGS) $(UV) run celery -A app.worker.celery_app worker --loglevel=info
+	@$(DEV_SETTINGS) $(UV) run celery -A app.worker.celery_app worker --beat --schedule=/tmp/spendwise-dev-celerybeat --loglevel=info
 
 .PHONY: dev
 dev: prepare-dev  ## Run development server with reload
-	@$(DEV_SETTINGS) $(UV) run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --reload-dir app
+	@$(DEV_SETTINGS) $(UV) run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers --reload --reload-dir app
 
 .PHONY: run
 run: prepare-dev  ## Run Granian locally with development settings

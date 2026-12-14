@@ -1,0 +1,745 @@
+{
+  "source_revision": "02d7f18ae2c3a7f59b3d694e732dabe7def4d5ef",
+  "system": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "cpu": "AMD Ryzen 7 7840HS",
+    "exposed_cores": 2,
+    "logical_cpus": 4,
+    "ram_bytes": 8330461184,
+    "docker": "29.10.0",
+    "compose": "5.8.0"
+  },
+  "software": {
+    "python": "3.12.16",
+    "granian": "2.7.5",
+    "celery": "5.6.3",
+    "postgresql": "16.16",
+    "redis": "7.4.12",
+    "locust": "2.47.0"
+  },
+  "dataset": {
+    "users": 5000,
+    "categories": 20000,
+    "transactions": 320000
+  },
+  "pool": {
+    "size_per_worker": 5,
+    "overflow_per_worker": 5,
+    "checkout_timeout_ms": 250,
+    "api_workers": 2,
+    "max_in_flight_per_worker": 16,
+    "bcrypt_slots_per_worker": 1
+  },
+  "allocations": {
+    "postgresql": {
+      "cpu": 1.5,
+      "memory_mib": 768
+    },
+    "redis": {
+      "cpu": 0.5,
+      "memory_mib": 192
+    },
+    "locust": {
+      "cpu": 0.75,
+      "memory_mib": 192
+    }
+  },
+  "open_loop_mix_pct": {
+    "transaction_list": 44,
+    "monthly_report": 43,
+    "transaction_create": 12,
+    "login": 1
+  },
+  "report_cache": [
+    {
+      "report_cache_probe": "first_query",
+      "requests": 40,
+      "average_ms": 9.94,
+      "median_ms": 8.43,
+      "p90_ms": 10.8,
+      "p95_ms": 12.98,
+      "p99_ms": 65.6
+    },
+    {
+      "report_cache_probe": "repeated_query",
+      "requests": 40,
+      "average_ms": 6.81,
+      "median_ms": 6.77,
+      "p90_ms": 7.38,
+      "p95_ms": 8.08,
+      "p99_ms": 8.32
+    }
+  ],
+  "open_loop": [
+    {
+      "target_req_s": 20,
+      "seconds": 15.0,
+      "scheduled": 300,
+      "issued": 300,
+      "success": 300,
+      "successful_req_s": 20.0,
+      "error_pct": 0.0,
+      "average_ms": 14.61,
+      "median_ms": 10.43,
+      "p90_ms": 18.76,
+      "p95_ms": 23.41,
+      "p99_ms": 146.86,
+      "passed_gate": true,
+      "responses": {
+        "200": 264,
+        "201": 36
+      },
+      "retry_after_503s": 0,
+      "successful_latency": {
+        "average_ms": 14.61,
+        "median_ms": 10.43,
+        "p90_ms": 18.76,
+        "p95_ms": 23.41,
+        "p99_ms": 146.86
+      },
+      "health_success_pct": {
+        "live": 100.0,
+        "ready": 100.0
+      },
+      "container_cpu_pct_one_core": {
+        "postgresql": {
+          "mean": 6.05,
+          "peak": 29.2
+        },
+        "redis": {
+          "mean": 2.23,
+          "peak": 4.18
+        }
+      },
+      "container_peak_memory_mib": {
+        "postgresql": 183.7,
+        "redis": 9.03
+      },
+      "api_worker_cpu_pct_one_core": [
+        16.0,
+        1.8
+      ],
+      "peak_individual_api_worker_rss_mib": 108.36,
+      "postgres_connections_after_phase": 5,
+      "used_memory": 1748232,
+      "used_memory_peak": 1887552,
+      "keyspace_hits": 210,
+      "keyspace_misses": 127
+    },
+    {
+      "target_req_s": 80,
+      "seconds": 30.0,
+      "scheduled": 2400,
+      "issued": 2400,
+      "success": 2400,
+      "successful_req_s": 80.0,
+      "error_pct": 0.0,
+      "average_ms": 13.2,
+      "median_ms": 9.12,
+      "p90_ms": 14.87,
+      "p95_ms": 19.17,
+      "p99_ms": 196.92,
+      "passed_gate": true,
+      "responses": {
+        "200": 2112,
+        "201": 288
+      },
+      "retry_after_503s": 0,
+      "successful_latency": {
+        "average_ms": 13.2,
+        "median_ms": 9.12,
+        "p90_ms": 14.87,
+        "p95_ms": 19.17,
+        "p99_ms": 196.92
+      },
+      "health_success_pct": {
+        "live": 100.0,
+        "ready": 100.0
+      },
+      "container_cpu_pct_one_core": {
+        "postgresql": {
+          "mean": 8.78,
+          "peak": 31.13
+        },
+        "redis": {
+          "mean": 2.99,
+          "peak": 4.97
+        }
+      },
+      "container_peak_memory_mib": {
+        "postgresql": 198.2,
+        "redis": 12.65
+      },
+      "api_worker_cpu_pct_one_core": [
+        61.57,
+        0.23
+      ],
+      "peak_individual_api_worker_rss_mib": 111.07,
+      "postgres_connections_after_phase": 8,
+      "used_memory": 1805008,
+      "used_memory_peak": 1887552,
+      "keyspace_hits": 1242,
+      "keyspace_misses": 559
+    },
+    {
+      "target_req_s": 160,
+      "seconds": 60.0,
+      "scheduled": 9600,
+      "issued": 9600,
+      "success": 9286,
+      "successful_req_s": 154.77,
+      "error_pct": 3.27,
+      "average_ms": 25.93,
+      "median_ms": 12.65,
+      "p90_ms": 50.52,
+      "p95_ms": 120.27,
+      "p99_ms": 211.55,
+      "passed_gate": false,
+      "responses": {
+        "200": 8167,
+        "503": 314,
+        "201": 1119
+      },
+      "retry_after_503s": 314,
+      "successful_latency": {
+        "average_ms": 25.29,
+        "median_ms": 12.35,
+        "p90_ms": 45.36,
+        "p95_ms": 124.75,
+        "p99_ms": 214.43
+      },
+      "health_success_pct": {
+        "live": 100.0,
+        "ready": 100.0
+      },
+      "container_cpu_pct_one_core": {
+        "postgresql": {
+          "mean": 19.77,
+          "peak": 49.44
+        },
+        "redis": {
+          "mean": 4.13,
+          "peak": 6.47
+        }
+      },
+      "container_peak_memory_mib": {
+        "postgresql": 219.3,
+        "redis": 15.52
+      },
+      "api_worker_cpu_pct_one_core": [
+        108.75,
+        4.27
+      ],
+      "peak_individual_api_worker_rss_mib": 115.54,
+      "postgres_connections_after_phase": 10,
+      "used_memory": 2046784,
+      "used_memory_peak": 2060528,
+      "keyspace_hits": 5267,
+      "keyspace_misses": 1992
+    },
+    {
+      "target_req_s": 320,
+      "seconds": 25.0,
+      "scheduled": 8000,
+      "issued": 7998,
+      "success": 3468,
+      "successful_req_s": 138.72,
+      "error_pct": 56.64,
+      "average_ms": 81.31,
+      "median_ms": 60.23,
+      "p90_ms": 164.64,
+      "p95_ms": 209.73,
+      "p99_ms": 301.23,
+      "passed_gate": false,
+      "responses": {
+        "200": 3034,
+        "503": 4530,
+        "201": 434
+      },
+      "retry_after_503s": 4530,
+      "successful_latency": {
+        "average_ms": 119.42,
+        "median_ms": 110.41,
+        "p90_ms": 214.43,
+        "p95_ms": 248.32,
+        "p99_ms": 382.27
+      },
+      "health_success_pct": {
+        "live": 100.0,
+        "ready": 100.0
+      },
+      "container_cpu_pct_one_core": {
+        "postgresql": {
+          "mean": 37.56,
+          "peak": 48.86
+        },
+        "redis": {
+          "mean": 3.8,
+          "peak": 6.09
+        }
+      },
+      "container_peak_memory_mib": {
+        "postgresql": 225.3,
+        "redis": 13.33
+      },
+      "api_worker_cpu_pct_one_core": [
+        99.12,
+        59.64
+      ],
+      "peak_individual_api_worker_rss_mib": 119.18,
+      "postgres_connections_after_phase": 12,
+      "used_memory": 2160408,
+      "used_memory_peak": 2197560,
+      "keyspace_hits": 6743,
+      "keyspace_misses": 2660
+    },
+    {
+      "target_req_s": 20,
+      "seconds": 20.0,
+      "scheduled": 400,
+      "issued": 400,
+      "success": 400,
+      "successful_req_s": 20.0,
+      "error_pct": 0.0,
+      "average_ms": 13.45,
+      "median_ms": 10.2,
+      "p90_ms": 17.18,
+      "p95_ms": 20.51,
+      "p99_ms": 68.56,
+      "passed_gate": true,
+      "responses": {
+        "200": 352,
+        "201": 48
+      },
+      "retry_after_503s": 0,
+      "successful_latency": {
+        "average_ms": 13.45,
+        "median_ms": 10.2,
+        "p90_ms": 17.18,
+        "p95_ms": 20.51,
+        "p99_ms": 68.56
+      },
+      "health_success_pct": {
+        "live": 100.0,
+        "ready": 100.0
+      },
+      "container_cpu_pct_one_core": {
+        "postgresql": {
+          "mean": 3.51,
+          "peak": 5.86
+        },
+        "redis": {
+          "mean": 2.07,
+          "peak": 3.95
+        }
+      },
+      "container_peak_memory_mib": {
+        "postgresql": 210.2,
+        "redis": 17.3
+      },
+      "api_worker_cpu_pct_one_core": [
+        16.5,
+        0.1
+      ],
+      "peak_individual_api_worker_rss_mib": 119.15,
+      "postgres_connections_after_phase": 12,
+      "used_memory": 2049224,
+      "used_memory_peak": 2197560,
+      "keyspace_hits": 6915,
+      "keyspace_misses": 2716
+    }
+  ],
+  "locust": [
+    {
+      "phase": "warmup",
+      "target_users": 5,
+      "peak_observed_users": 3,
+      "spawn_per_second": 2,
+      "seconds": 15,
+      "requests": 31,
+      "success": 26,
+      "failures": 5,
+      "http_503_minimum": 5,
+      "http_429_minimum": 0,
+      "error_pct": 16.13,
+      "requests_per_second": 2.47,
+      "successful_req_s": 2.07,
+      "login_requests": 8,
+      "login_success": 3,
+      "average_ms": 39.09,
+      "median_ms": 21.0,
+      "p90_ms": 51.0,
+      "p95_ms": 210.0,
+      "p99_ms": 250.0,
+      "operation_counts": {
+        "POST /api/v1/auth/login": {
+          "requests": 8,
+          "failures": 5
+        },
+        "GET /api/v1/categories/": {
+          "requests": 4,
+          "failures": 0
+        },
+        "GET /api/v1/reports/balance-trend": {
+          "requests": 1,
+          "failures": 0
+        },
+        "GET /api/v1/reports/category-breakdown": {
+          "requests": 3,
+          "failures": 0
+        },
+        "GET /api/v1/reports/monthly-summary": {
+          "requests": 3,
+          "failures": 0
+        },
+        "POST /api/v1/transactions/": {
+          "requests": 3,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 1,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 4,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 2,
+          "failures": 0
+        },
+        "PATCH /api/v1/transactions/[id]": {
+          "requests": 2,
+          "failures": 0
+        }
+      }
+    },
+    {
+      "phase": "sustained",
+      "target_users": 25,
+      "peak_observed_users": 17,
+      "spawn_per_second": 2,
+      "seconds": 45,
+      "requests": 425,
+      "success": 353,
+      "failures": 72,
+      "http_503_minimum": 72,
+      "http_429_minimum": 0,
+      "error_pct": 16.94,
+      "requests_per_second": 9.67,
+      "successful_req_s": 8.03,
+      "login_requests": 89,
+      "login_success": 17,
+      "average_ms": 29.44,
+      "median_ms": 12.0,
+      "p90_ms": 81.0,
+      "p95_ms": 100.0,
+      "p99_ms": 250.0,
+      "operation_counts": {
+        "POST /api/v1/auth/login": {
+          "requests": 89,
+          "failures": 72
+        },
+        "GET /api/v1/categories/": {
+          "requests": 31,
+          "failures": 0
+        },
+        "POST /api/v1/categories/": {
+          "requests": 6,
+          "failures": 0
+        },
+        "GET /api/v1/health/live": {
+          "requests": 6,
+          "failures": 0
+        },
+        "GET /api/v1/health/ready": {
+          "requests": 6,
+          "failures": 0
+        },
+        "GET /api/v1/reports/balance-trend": {
+          "requests": 32,
+          "failures": 0
+        },
+        "GET /api/v1/reports/category-breakdown": {
+          "requests": 30,
+          "failures": 0
+        },
+        "GET /api/v1/reports/monthly-summary": {
+          "requests": 33,
+          "failures": 0
+        },
+        "POST /api/v1/transactions/": {
+          "requests": 56,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 27,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 31,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=50": {
+          "requests": 16,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 23,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 16,
+          "failures": 0
+        },
+        "DELETE /api/v1/transactions/[id]": {
+          "requests": 6,
+          "failures": 0
+        },
+        "PATCH /api/v1/transactions/[id]": {
+          "requests": 17,
+          "failures": 0
+        }
+      }
+    },
+    {
+      "phase": "peak",
+      "target_users": 50,
+      "peak_observed_users": 22,
+      "spawn_per_second": 4,
+      "seconds": 30,
+      "requests": 499,
+      "success": 288,
+      "failures": 211,
+      "http_503_minimum": 211,
+      "http_429_minimum": 0,
+      "error_pct": 42.28,
+      "requests_per_second": 17.32,
+      "successful_req_s": 10.0,
+      "login_requests": 233,
+      "login_success": 22,
+      "average_ms": 62.68,
+      "median_ms": 22.0,
+      "p90_ms": 160.0,
+      "p95_ms": 200.0,
+      "p99_ms": 270.0,
+      "operation_counts": {
+        "POST /api/v1/auth/login": {
+          "requests": 233,
+          "failures": 211
+        },
+        "GET /api/v1/categories/": {
+          "requests": 36,
+          "failures": 0
+        },
+        "POST /api/v1/categories/": {
+          "requests": 4,
+          "failures": 0
+        },
+        "GET /api/v1/reports/balance-trend": {
+          "requests": 21,
+          "failures": 0
+        },
+        "GET /api/v1/reports/category-breakdown": {
+          "requests": 22,
+          "failures": 0
+        },
+        "GET /api/v1/reports/monthly-summary": {
+          "requests": 28,
+          "failures": 0
+        },
+        "POST /api/v1/transactions/": {
+          "requests": 47,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 14,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 28,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=50": {
+          "requests": 10,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 15,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 17,
+          "failures": 0
+        },
+        "DELETE /api/v1/transactions/[id]": {
+          "requests": 5,
+          "failures": 0
+        },
+        "PATCH /api/v1/transactions/[id]": {
+          "requests": 19,
+          "failures": 0
+        }
+      }
+    },
+    {
+      "phase": "recovery",
+      "target_users": 5,
+      "peak_observed_users": 3,
+      "spawn_per_second": 2,
+      "seconds": 15,
+      "requests": 26,
+      "success": 21,
+      "failures": 5,
+      "http_503_minimum": 5,
+      "http_429_minimum": 0,
+      "error_pct": 19.23,
+      "requests_per_second": 2.01,
+      "successful_req_s": 1.62,
+      "login_requests": 8,
+      "login_success": 3,
+      "average_ms": 37.42,
+      "median_ms": 15.0,
+      "p90_ms": 200.0,
+      "p95_ms": 210.0,
+      "p99_ms": 230.0,
+      "operation_counts": {
+        "POST /api/v1/auth/login": {
+          "requests": 8,
+          "failures": 5
+        },
+        "GET /api/v1/categories/": {
+          "requests": 5,
+          "failures": 0
+        },
+        "GET /api/v1/reports/balance-trend": {
+          "requests": 2,
+          "failures": 0
+        },
+        "GET /api/v1/reports/category-breakdown": {
+          "requests": 1,
+          "failures": 0
+        },
+        "GET /api/v1/reports/monthly-summary": {
+          "requests": 2,
+          "failures": 0
+        },
+        "POST /api/v1/transactions/": {
+          "requests": 3,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 1,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=50": {
+          "requests": 1,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 2,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 1,
+          "failures": 0
+        }
+      }
+    },
+    {
+      "phase": "slow-ramp",
+      "target_users": 20,
+      "peak_observed_users": 20,
+      "spawn_per_second": 1,
+      "seconds": 50,
+      "requests": 436,
+      "success": 436,
+      "failures": 0,
+      "http_503_minimum": 0,
+      "http_429_minimum": 0,
+      "error_pct": 0.0,
+      "requests_per_second": 8.89,
+      "successful_req_s": 8.89,
+      "login_requests": 20,
+      "login_success": 20,
+      "average_ms": 21.59,
+      "median_ms": 11.0,
+      "p90_ms": 24.0,
+      "p95_ms": 66.0,
+      "p99_ms": 200.0,
+      "operation_counts": {
+        "POST /api/v1/auth/login": {
+          "requests": 20,
+          "failures": 0
+        },
+        "GET /api/v1/categories/": {
+          "requests": 50,
+          "failures": 0
+        },
+        "POST /api/v1/categories/": {
+          "requests": 6,
+          "failures": 0
+        },
+        "GET /api/v1/health/live": {
+          "requests": 3,
+          "failures": 0
+        },
+        "GET /api/v1/health/ready": {
+          "requests": 3,
+          "failures": 0
+        },
+        "GET /api/v1/reports/balance-trend": {
+          "requests": 32,
+          "failures": 0
+        },
+        "GET /api/v1/reports/category-breakdown": {
+          "requests": 27,
+          "failures": 0
+        },
+        "GET /api/v1/reports/monthly-summary": {
+          "requests": 23,
+          "failures": 0
+        },
+        "POST /api/v1/transactions/": {
+          "requests": 87,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 34,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 40,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=1&per_page=50": {
+          "requests": 18,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=amount&sort_order=desc": {
+          "requests": 27,
+          "failures": 0
+        },
+        "GET /api/v1/transactions/?page=2&per_page=20&sort_by=transaction_date&sort_order=desc": {
+          "requests": 33,
+          "failures": 0
+        },
+        "DELETE /api/v1/transactions/[id]": {
+          "requests": 6,
+          "failures": 0
+        },
+        "PATCH /api/v1/transactions/[id]": {
+          "requests": 27,
+          "failures": 0
+        }
+      }
+    }
+  ],
+  "open_loop_worker_peak_pool_checkouts": [
+    10,
+    9
+  ],
+  "open_loop_celery_worker_peak_rss_mib": 85.46,
+  "open_loop_generator_peak_rss_mib": 99.04
+}

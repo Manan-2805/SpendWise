@@ -97,6 +97,33 @@ describe('API transport', () => {
     expect(expire).toHaveBeenCalledTimes(1)
   })
 
+  it('preserves account state when session recovery is temporarily unavailable', async () => {
+    let signedIn = false
+    let attempts = 0
+    server.use(
+      http.get(profile, () => new HttpResponse(null, { status: signedIn ? 200 : 401 })),
+      http.post(refresh, () => {
+        if (++attempts === 1) return new HttpResponse(null, { status: 503 })
+        signedIn = true
+        return new HttpResponse(null, { status: 200 })
+      }),
+    )
+    const transport = createApiTransport({ origin, expire })
+    await expect(transport(new Request(profile))).rejects.toMatchObject({ status: 503 })
+    expect((await transport(new Request(profile))).status).toBe(200)
+    expect(expire).not.toHaveBeenCalled()
+  })
+
+  it('preserves account state when checking the session under the lock fails', async () => {
+    server.use(
+      http.get(profile, () => new HttpResponse(null, { status: 401 })),
+      http.get(session, () => HttpResponse.error()),
+    )
+    const transport = createApiTransport({ origin, expire, lock: work => work() })
+    await expect(transport(new Request(profile))).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+    expect(expire).not.toHaveBeenCalled()
+  })
+
   it('waits and retries a safe overload once, leaving verification and writes manual', async () => {
     let reads = 0
     const verify = origin + '/api/v1/auth/verify-email'

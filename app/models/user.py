@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, SoftDeleteMixin, TimestampMixin
@@ -17,6 +17,9 @@ if TYPE_CHECKING:
 
 class User(Base, TimestampMixin, SoftDeleteMixin):
     __tablename__: str = "users"
+    __table_args__ = (
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_users_currency"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(
@@ -26,6 +29,7 @@ class User(Base, TimestampMixin, SoftDeleteMixin):
         String(50), unique=True, index=True, nullable=False
     )
     hashed_password: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    currency: Mapped[str] = mapped_column(String(3), server_default="XXX")
 
     is_active: Mapped[bool] = mapped_column(
         Boolean, server_default="true", default=True, nullable=False

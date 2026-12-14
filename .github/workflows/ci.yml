@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -11,11 +12,30 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v7
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.13.9'
       - run: make install
       - run: make pre-commit-run
         env:
           # The path-filtered frontend workflow runs the new frontend hook’s checks.
           SKIP: frontend-check
       - run: make build
+
+      - name: Smoke-test candidate images against the previous seeded schema
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE_SHA"
+          base="$RUNNER_TEMP/spendwise-base"
+          mkdir "$base"
+          git archive "$BASE_SHA" | tar -x -C "$base"
+          docker build -t spendwise-previous -f "$base/docker/Dockerfile" "$base"
+          docker build -t spendwise-candidate -f docker/Dockerfile .
+          docker build -t spendwise-ui frontend
+          SPENDWISE_UPGRADE_FROM_IMAGE=spendwise-previous SPENDWISE_BASE_SEED="$base/scripts/seed_db.py" \
+            bash scripts/smoke_production.sh spendwise-candidate spendwise-ui

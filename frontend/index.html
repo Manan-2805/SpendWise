@@ -6,14 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>SpendWise</title>
-    <script>
-      (() => {
-        let theme = 'system'
-        try { theme = localStorage.getItem('theme') || theme } catch {}
-        const dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-        document.documentElement.classList.add(dark ? 'dark' : 'light')
-      })()
-    </script>
+    <script src="/theme.js"></script>
     <style>
       html { color-scheme: light; background: #e9f2fb; color: #172338 }
       html.dark { color-scheme: dark; background: #101c2d; color: #e6f4fc }

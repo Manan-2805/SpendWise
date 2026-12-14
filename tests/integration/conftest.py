@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from alembic import command
 from app.api.deps import get_db
 from app.core.rate_limit import limiter
-from app.db.session import run_after_commit
 from app.main import app
 from tests.conftest import TestAsyncSessionLocal, test_engine
 
@@ -45,9 +44,7 @@ async def isolate_api(
         try:
             yield db_session
             await db_session.commit()
-            await run_after_commit(db_session)
         except Exception:
-            db_session.info.pop("spendwise_after_commit", None)
             await db_session.rollback()
             raise
 

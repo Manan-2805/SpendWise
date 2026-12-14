@@ -1,6 +1,6 @@
 # PostgreSQL and Redis are provisioned independently on private networks.
 x-runtime: &runtime
-  image: ${SPENDWISE_IMAGE:-spendwise:latest}
+  image: ${SPENDWISE_BACKEND_IMAGE:?Provide the backend image pinned to a commit SHA or digest}
   environment: &runtime-env
     ENVIRONMENT: production
     DEBUG: "false"
@@ -22,6 +22,9 @@ x-runtime: &runtime
     CORS_ORIGINS: ${SPENDWISE_CORS_ORIGINS:-[]}
     TRUSTED_HOSTS: ${SPENDWISE_TRUSTED_HOSTS:-[]}
     FRONTEND_URL: ${SPENDWISE_FRONTEND_URL:?Provide the HTTPS frontend URL}
+    ACCOUNT_CURRENCY: ${SPENDWISE_ACCOUNT_CURRENCY:-XXX}
+    DELETED_ACCOUNT_RETENTION_DAYS: ${SPENDWISE_DELETED_ACCOUNT_RETENTION_DAYS:-0}
+    AUDIT_RETENTION_DAYS: ${SPENDWISE_AUDIT_RETENTION_DAYS:-0}
     SMTP_HOST: ${SPENDWISE_SMTP_HOST:-}
     SMTP_PORT: ${SPENDWISE_SMTP_PORT:-587}
     SMTP_USERNAME: ${SPENDWISE_SMTP_USERNAME:-}
@@ -37,6 +40,7 @@ services:
     environment:
       <<: *runtime-env
       DATABASE_URL: ${SPENDWISE_MIGRATION_DATABASE_URL:-}
+      LEGACY_ACCOUNT_CURRENCY: ${SPENDWISE_LEGACY_ACCOUNT_CURRENCY:-XXX}
     command: ["alembic", "upgrade", "head"]
     restart: "no"
     healthcheck:
@@ -44,34 +48,43 @@ services:
 
   web:
     <<: *runtime
-    ports:
-      - "127.0.0.1:8000:8000"
+    environment:
+      <<: *runtime-env
+      TRUSTED_PROXY_NETWORKS: '["${SPENDWISE_PROXY_IP:-172.30.196.2}/32"]'
+    networks: [default, frontend_proxy]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
   frontend:
-    build:
-      context: ./frontend
-      args:
-        VITE_CURRENCY: ${VITE_CURRENCY:-}
+    image: ${SPENDWISE_FRONTEND_IMAGE:?Provide the frontend image pinned to a commit SHA or digest}
     ports:
       - "127.0.0.1:${SPENDWISE_FRONTEND_PORT:-8080}:8080"
     depends_on:
       web:
         condition: service_healthy
+    networks:
+      frontend_proxy:
+        ipv4_address: ${SPENDWISE_PROXY_IP:-172.30.196.2}
     restart: unless-stopped
 
   celery_worker:
     <<: *runtime
-    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info", "--concurrency=${SPENDWISE_CELERY_CONCURRENCY:-2}"]
     healthcheck:
       disable: true
 
   celery_beat:
     <<: *runtime
-    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info", "--schedule=/var/lib/spendwise/celerybeat-schedule"]
-    volumes:
-      - beat_data:/var/lib/spendwise
+    command: ["celery", "-A", "app.worker.celery_app", "beat", "--loglevel=info", "--schedule=/tmp/spendwise-celerybeat"]
     healthcheck:
       disable: true
 
-volumes:
-  beat_data:
+networks:
+  frontend_proxy:
+    ipam:
+      config:
+        - subnet: ${SPENDWISE_PROXY_SUBNET:-172.30.196.0/29}
+          ip_range: ${SPENDWISE_PROXY_DYNAMIC_RANGE:-172.30.196.4/30}

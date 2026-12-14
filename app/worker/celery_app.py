@@ -2,7 +2,6 @@ from typing import Any
 
 import structlog
 from celery import Celery
-from celery.schedules import crontab
 from celery.signals import setup_logging, task_prerun
 
 from app.core.config import settings
@@ -31,9 +30,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.tasks.cleanup_expired_tokens",
         "schedule": 3600.0,
     },
-    "generate-monthly-reports-for-all-users-monthly": {
-        "task": "app.worker.tasks.generate_monthly_reports_for_all_users",
-        "schedule": crontab(day_of_month="1", hour="0", minute="0"),
+    "deliver-account-email": {
+        "task": "app.worker.tasks.drain_account_email_outbox",
+        "schedule": 10.0,
+        "options": {"expires": 30, "retry": False},
     },
 }
 

@@ -54,13 +54,20 @@ class SecurityHeadersMiddleware:
                 for k, v in header_keys_to_set.items():
                     new_headers.append((k, v))
 
-                # Inject Cache-Control for Auth endpoints as per requirements
-                auth_path = f"{settings.API_V1_PREFIX}/auth"
-                if path == auth_path or path.startswith(f"{auth_path}/"):
+                resource = path.removeprefix(f"{settings.API_V1_PREFIX}/").split("/")[0]
+                if resource in {
+                    "auth",
+                    "users",
+                    "transactions",
+                    "categories",
+                    "reports",
+                }:
                     new_headers = [
                         (k, v) for k, v in new_headers if k.lower() != b"cache-control"
                     ]
-                    new_headers.append((b"cache-control", b"no-store, max-age=0"))
+                    new_headers.append(
+                        (b"cache-control", b"private, no-store, max-age=0")
+                    )
 
                 message["headers"] = new_headers
 

@@ -1,14 +1,13 @@
 import asyncio
-import secrets
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.exceptions import (
+    AccessDeniedError,
     InactiveUserError,
     InvalidCredentialsError,
     InvalidTokenError,
@@ -23,14 +22,17 @@ from app.core.security import (
     verify_password,
     verify_token,
 )
-from app.db.session import after_commit
 from app.models.user import User
 from app.repositories.auth import AuthRepository
 from app.schemas.auth import RegisterRequest
 from app.services.audit import AuditService
+from app.services.email_outbox import (
+    account_email_token,
+    process_account_email,
+    queue_account_email,
+)
 from app.services.user import UserService
 
-logger = structlog.get_logger()
 _login_slots = asyncio.Semaphore(settings.LOGIN_BCRYPT_CONCURRENCY)
 _DUMMY_HASH = "$2b$12$KM/voy8TSax1XOEtR6/dOufvPnHAFSNSg99mLyVAHh8D4cG7Y0og2"
 
@@ -83,7 +85,7 @@ class AuthService:
         """Verify and issue tokens within the caller's registration transaction."""
         credentials = await self._lookup_credentials(email)
         return await self._verify_and_issue(
-            credentials, email, password, verify_in_thread, ip_address, user_agent
+            credentials, password, verify_in_thread, ip_address, user_agent
         )
 
     async def login(
@@ -96,9 +98,14 @@ class AuthService:
         """Use the login request's read transaction to take a credential snapshot."""
         credentials = await self._lookup_credentials(email)
         await self.db.rollback()
-        return await self._verify_and_issue(
-            credentials, email, password, verify_login_password, ip_address, user_agent
-        )
+        try:
+            return await self._verify_and_issue(
+                credentials, password, verify_login_password, ip_address, user_agent
+            )
+        except InvalidCredentialsError:
+            # Login's write transaction only contains the failure audit in this case.
+            await self.db.commit()
+            raise
 
     async def _lookup_credentials(self, email: str) -> Credentials | None:
         user = await self.user_service.repo.get_by_email(email)
@@ -109,7 +116,6 @@ class AuthService:
     async def _verify_and_issue(
         self,
         credentials: Credentials | None,
-        email: str,
         password: str,
         verify: Callable[[str, str], Awaitable[bool]],
         ip_address: str | None,
@@ -121,7 +127,7 @@ class AuthService:
                 action="LOGIN_FAILED",
                 resource_type="User",
                 resource_id="none",
-                new_values={"email": email, "reason": "user_not_found"},
+                new_values={"reason": "user_not_found"},
             )
             raise InvalidCredentialsError()
 
@@ -144,10 +150,10 @@ class AuthService:
         if not active_user or active_user.hashed_password != checked_hash:
             raise InvalidCredentialsError()
 
-        access_token = create_access_token(
-            subject=user_id, auth_version=active_user.auth_version or 0
-        )
         refresh_token, jti = create_refresh_token(subject=user_id)
+        access_token = create_access_token(
+            subject=user_id, auth_version=active_user.auth_version or 0, session_id=jti
+        )
 
         token_hash = hash_refresh_token(refresh_token)
         payload = verify_token(refresh_token, expected_type="refresh")
@@ -215,7 +221,9 @@ class AuthService:
 
         # Issue a new pair
         new_access = create_access_token(
-            subject=user_id, auth_version=user.auth_version or 0
+            subject=user_id,
+            auth_version=user.auth_version or 0,
+            session_id=db_token.family_id,
         )
         new_refresh, new_jti = create_refresh_token(subject=user_id)
         new_token_hash = hash_refresh_token(new_refresh)
@@ -234,15 +242,48 @@ class AuthService:
         )
         return new_access, new_refresh
 
-    async def revoke_user_tokens(self, user_id: int) -> None:
-        """Logout: Delete all active refresh tokens for the user."""
-        await self.auth_repo.invalidate_sessions(user_id)
+    async def revoke_session(self, user_id: int, session_id: str) -> None:
+        """Serialize logout with rotation and revoke this refresh family."""
+        if not await self.auth_repo.lock_active_user(user_id):
+            return
+        await self.auth_repo.revoke_family(session_id)
         await self.audit_service.log_action(
             action="TOKEN_REVOKED",
             resource_type="RefreshToken",
-            resource_id="all",
+            resource_id=session_id,
             user_id=user_id,
         )
+
+    async def confirm_account_password(
+        self, current_user: User, password: str | None
+    ) -> None:
+        user_id, auth_version = current_user.id, current_user.auth_version
+        user = await self.auth_repo.lock_active_user(user_id)
+        if (
+            not user
+            or user.auth_version != auth_version
+            or not password
+            or not user.hashed_password
+            or not await verify_login_password(password, user.hashed_password)
+        ):
+            raise AccessDeniedError(
+                "Confirm your current password to continue.",
+                code="REAUTHENTICATION_REQUIRED",
+            )
+
+    async def delete_account(self, user: User, password: str) -> None:
+        await self.confirm_account_password(user, password)
+        await self.auth_repo.invalidate_sessions(user.id)
+        await self.user_service.repo.update(
+            user.id,
+            hashed_password=None,
+            verification_token=None,
+            verification_token_expires_at=None,
+            reset_password_token=None,
+            reset_token_expires_at=None,
+            is_active=False,
+        )
+        await self.user_service.soft_delete(user.id)
 
     async def change_password(
         self, user_id: int, current_password: str, new_password: str
@@ -254,33 +295,19 @@ class AuthService:
         await self.auth_repo.invalidate_sessions(user_id)
 
     async def forgot_password(self, email: str) -> None:
-        """Generate reset token, trigger reset email Celery task, and audit request."""
-        user = await self.user_service.repo.get_by_email(email)
+        """Commit the reset token and its delivery request together."""
+        user = await self.user_service.repo.get_by_email(email, lock=True)
         if not user:
             return
 
-        token = secrets.token_urlsafe(32)
         expires_at = datetime.now(UTC) + timedelta(hours=1)
+        message = queue_account_email(self.db, user.id, "reset-password", expires_at)
+        token = account_email_token(message.id, message.kind)
         await self.user_service.repo.update(
             user.id,
             reset_password_token=hash_refresh_token(token),
             reset_token_expires_at=expires_at,
         )
-
-        from app.worker.tasks import send_password_reset_email
-
-        ctx = structlog.contextvars.get_contextvars()
-
-        async def enqueue() -> None:
-            await asyncio.to_thread(
-                send_password_reset_email.apply_async,
-                args=(user.id, token),
-                kwargs={"correlation_id": ctx.get("correlation_id")},
-                argsrepr="(<account>, <redacted>)",
-                expires=3600,
-            )
-
-        after_commit(self.db, enqueue)
 
         await self.audit_service.log_action(
             action="FORGOT_PASSWORD_REQUESTED",
@@ -345,52 +372,29 @@ class AuthService:
         self, email: str, *, confirm_delivery: bool = False
     ) -> bool:
         """Queue registration mail or confirm SMTP acceptance for an explicit resend."""
-        user = await self.user_service.repo.get_by_email(email)
+        user = await self.user_service.repo.get_by_email(email, lock=True)
         if not user or user.is_verified:
             return False
         if confirm_delivery and (not settings.SMTP_HOST or not settings.SMTP_FROM):
             raise ServiceUnavailableError("verification email service")
 
-        token = secrets.token_urlsafe(32)
-        recipient = user.email
+        expires_at = datetime.now(UTC) + timedelta(days=1)
+        message = queue_account_email(
+            self.db, user.id, "verify-email", expires_at, immediate=confirm_delivery
+        )
+        token = account_email_token(message.id, message.kind)
         await self.user_service.repo.update(
             user.id,
             verification_token=hash_refresh_token(token),
-            verification_token_expires_at=datetime.now(UTC) + timedelta(days=1),
-        )
-
-        from app.worker.tasks import (
-            EmailDeliveryError,
-            _send_email,
-            send_verification_email,
+            verification_token_expires_at=expires_at,
         )
 
         if confirm_delivery:
-            # Make the link usable before handing it to the relay.
+            from app.worker.tasks import _send_email
+
             await self.db.commit()
-            try:
-                await asyncio.to_thread(
-                    _send_email,
-                    recipient,
-                    "Verify your SpendWise email",
-                    "verify-email",
-                    token,
-                )
-            except EmailDeliveryError:
-                logger.warning("verification_email_rejected")
-                raise ServiceUnavailableError("verification email service") from None
-            return True
-
-        ctx = structlog.contextvars.get_contextvars()
-
-        async def enqueue() -> None:
-            await asyncio.to_thread(
-                send_verification_email.apply_async,
-                args=(user.id, token),
-                kwargs={"correlation_id": ctx.get("correlation_id")},
-                argsrepr="(<account>, <redacted>)",
-                expires=86400,
-            )
-
-        after_commit(self.db, enqueue)
+            if not await process_account_email(
+                self.db, _send_email, message_id=message.id
+            ):
+                raise ServiceUnavailableError("verification email service")
         return True

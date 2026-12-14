@@ -225,3 +225,103 @@ async def test_report_reads_new_values_after_transaction_write(
     fresh = await client.get(report, headers=headers)
     assert fresh.status_code == 200
     assert fresh.json()["expense"] == "24.50"
+
+
+async def test_category_type_race_cannot_create_incompatible_transaction(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delitem(app.dependency_overrides, get_db)
+    monkeypatch.setattr("app.api.deps.AsyncSessionLocal", TestAsyncSessionLocal)
+    identity = uuid4().hex
+    registration = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": f"{identity}@example.com",
+            "username": identity,
+            "password": "ExamplePass123!",
+            "confirm_password": "ExamplePass123!",
+        },
+    )
+    assert registration.status_code == 201
+    category = await client.post(
+        "/api/v1/categories/", json={"name": "Race", "type": "expense"}
+    )
+    assert category.status_code == 201
+    category_id = category.json()["id"]
+    create, change = await asyncio.gather(
+        client.post(
+            "/api/v1/transactions/",
+            json={
+                "category_id": category_id,
+                "type": "expense",
+                "transaction_date": date.today().isoformat(),
+                "amount": "0.01",
+                "description": "Concurrent expense",
+            },
+        ),
+        client.patch(f"/api/v1/categories/{category_id}", json={"type": "income"}),
+    )
+    assert (create.status_code, change.status_code) in {(201, 409), (409, 200)}
+
+
+async def test_database_outage_preserves_session_credentials(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+    from app.core.security import create_access_token
+
+    broken = create_async_engine(
+        "postgresql+asyncpg://127.0.0.1:1/unavailable", connect_args={"timeout": 0.1}
+    )
+    monkeypatch.delitem(app.dependency_overrides, get_db)
+    monkeypatch.setattr("app.api.deps.AsyncSessionLocal", async_sessionmaker(broken))
+    try:
+        response = await client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {create_access_token(1)}"},
+        )
+        assert response.status_code == 503
+        assert response.json()["code"] == "SERVICE_UNAVAILABLE"
+        assert "set-cookie" not in response.headers
+    finally:
+        await broken.dispose()
+
+
+@pytest.mark.parametrize("purpose", ["verify-email", "reset-password"])
+async def test_concurrent_account_link_has_one_consumer(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, purpose: str
+) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from app.core.security import hash_refresh_token
+
+    monkeypatch.delitem(app.dependency_overrides, get_db)
+    monkeypatch.setattr("app.api.deps.AsyncSessionLocal", TestAsyncSessionLocal)
+    identity, token = uuid4().hex, uuid4().hex
+    digest = hash_refresh_token(token)
+    expiry = datetime.now(UTC) + timedelta(hours=1)
+    fields = (
+        {"verification_token": digest, "verification_token_expires_at": expiry}
+        if purpose == "verify-email"
+        else {"reset_password_token": digest, "reset_token_expires_at": expiry}
+    )
+    async with TestAsyncSessionLocal.begin() as writer:
+        writer.add(User(email=f"{identity}@example.com", username=identity, **fields))
+
+    async def consume():
+        if purpose == "verify-email":
+            return await client.get(
+                "/api/v1/auth/verify-email", params={"token": token}
+            )
+        return await client.post(
+            "/api/v1/auth/reset-password",
+            json={
+                "token": token,
+                "new_password": "NewPassword123!",
+                "confirm_new_password": "NewPassword123!",
+            },
+        )
+
+    outcomes = await asyncio.gather(consume(), consume())
+    assert sorted(result.status_code for result in outcomes) == [200, 401]

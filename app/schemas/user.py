@@ -3,6 +3,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.auth import Password
 from app.schemas.common import require_value
 
 
@@ -28,6 +29,11 @@ class UserUpdate(BaseModel):
         AfterValidator(require_value),
     ] = None
     email: Annotated[EmailStr | None, AfterValidator(require_value)] = None
+    current_password: Password | None = Field(default=None, exclude=True)
+
+
+class AccountDeleteRequest(BaseModel):
+    current_password: Password
 
 
 class UserResponse(UserBase):
@@ -38,6 +44,9 @@ class UserResponse(UserBase):
     id: int
     is_active: bool
     is_verified: bool
+    currency: str = Field(
+        description="Persisted account currency, or XXX for unlabelled amounts"
+    )
     created_at: datetime
 
     # NOTE: hashed_password is NOT included here — never expose it

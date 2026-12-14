@@ -1,6 +1,7 @@
 name: Frontend
 
 on:
+  workflow_call:
   push:
     paths:
       - 'frontend/**'
@@ -12,6 +13,7 @@ on:
       - '.pre-commit-config.yaml'
       - 'docker-compose*.yml'
       - '.github/workflows/frontend.yml'
+      - '.github/workflows/release.yml'
   pull_request:
     paths:
       - 'frontend/**'
@@ -23,6 +25,7 @@ on:
       - '.pre-commit-config.yaml'
       - 'docker-compose*.yml'
       - '.github/workflows/frontend.yml'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: read
@@ -32,17 +35,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22.23.5'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.13.9'
       - run: uv sync --locked
       - run: make frontend-install frontend-check
       - run: npm audit --prefix frontend
       - run: npm --prefix frontend run api:generate && git diff --exit-code -- frontend/src/lib/api/generated.ts
-      - run: npm --prefix frontend exec -- playwright install --with-deps chromium
+      - run: npm --prefix frontend exec -- playwright install --with-deps chromium firefox webkit
       - run: make frontend-e2e
       - run: docker build -f frontend/Dockerfile frontend

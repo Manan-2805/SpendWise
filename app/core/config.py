@@ -4,7 +4,13 @@ from string import hexdigits
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, computed_field, field_validator, model_validator
+from pydantic import (
+    Field,
+    IPvAnyNetwork,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
@@ -22,6 +28,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: Literal["development", "staging", "production"] = "development"
     DEBUG: bool = False
     API_V1_PREFIX: str = "/api/v1"
+    ACCOUNT_CURRENCY: str = Field(default="XXX", pattern=r"^[A-Z]{3}$")
 
     DATABASE_URL: str
     DATABASE_POOL_SIZE: int = 5
@@ -44,10 +51,13 @@ class Settings(BaseSettings):
     ALGORITHM: Literal["HS256", "HS384", "HS512"] = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    DELETED_ACCOUNT_RETENTION_DAYS: int = Field(default=0, ge=0)
+    AUDIT_RETENTION_DAYS: int = Field(default=0, ge=0)
 
     FRONTEND_URL: str = "http://localhost:3000"
     CORS_ORIGINS: Annotated[list[str], NoDecode] = []
     TRUSTED_HOSTS: list[str] = []
+    TRUSTED_PROXY_NETWORKS: list[IPvAnyNetwork] = []
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USERNAME: str = ""
@@ -99,6 +109,10 @@ class Settings(BaseSettings):
                 raise ValueError("DEBUG must be disabled in production.")
             if "*" in self.CORS_ORIGINS or "*" in self.TRUSTED_HOSTS:
                 raise ValueError("Production origins and hosts must be explicit.")
+            if any(network.prefixlen == 0 for network in self.TRUSTED_PROXY_NETWORKS):
+                raise ValueError(
+                    "Production proxy networks must be restricted to trusted peers."
+                )
             if self.SMTP_HOST and self.SMTP_PORT != 465 and not self.smtp_uses_starttls:
                 raise ValueError(
                     "SMTP_STARTTLS must be enabled in production unless using port 465."
@@ -112,6 +126,14 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "SECRET_KEY must be a generated 32-byte hexadecimal key in production."
                 )
+            frontend = urlsplit(self.FRONTEND_URL)
+            if (
+                frontend.scheme != "https"
+                or not frontend.hostname
+                or frontend.username
+                or frontend.password
+            ):
+                raise ValueError("FRONTEND_URL must use HTTPS in production.")
             for name, value in (
                 ("REDIS_URL", self.REDIS_URL),
                 ("CELERY_BROKER_URL", self.CELERY_BROKER_URL),

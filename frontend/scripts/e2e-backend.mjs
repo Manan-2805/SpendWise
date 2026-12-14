@@ -54,7 +54,7 @@ try {
   symlinkSync(join(root, 'alembic'), join(temporary, 'alembic'), 'dir')
   const python = ['run', '--project', root, '--no-sync', 'python']
   run('uv', [...python, '-m', 'alembic', '-c', join(root, 'alembic.ini'), 'upgrade', 'head'], temporary, settings)
-  api = spawn('uv', [...python, '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(apiPort), '--no-access-log'], {
+  api = spawn('uv', [...python, '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', String(apiPort), '--no-access-log', '--no-proxy-headers'], {
     cwd: temporary, env: settings, stdio: 'inherit',
   })
   const apiUrl = `http://127.0.0.1:${apiPort}`

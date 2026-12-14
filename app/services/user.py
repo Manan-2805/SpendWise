@@ -3,6 +3,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.exceptions import (
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
@@ -45,6 +46,7 @@ class UserService:
             email=data.email.lower(),
             username=data.username.lower(),
             hashed_password=hashed,
+            currency=settings.ACCOUNT_CURRENCY,
             is_active=True,
             is_verified=False,
         )
@@ -104,7 +106,7 @@ class UserService:
             resource_type="User",
             resource_id=user.id,
             user_id=user.id,
-            new_values={"fields": sorted(data.model_fields_set)},
+            new_values={"fields": sorted(update_data.keys() & {"email", "username"})},
         )
         return UserResponse.model_validate(user)
 
@@ -131,7 +133,12 @@ class UserService:
         ):
             raise InvalidCredentialsError()
         new_hashed = await asyncio.to_thread(hash_password, new_password)
-        await self.repo.update(user_id, hashed_password=new_hashed)
+        await self.repo.update(
+            user_id,
+            hashed_password=new_hashed,
+            reset_password_token=None,
+            reset_token_expires_at=None,
+        )
 
         await self.audit_service.log_action(
             action="PASSWORD_CHANGED",

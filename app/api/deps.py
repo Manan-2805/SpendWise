@@ -1,8 +1,11 @@
 from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from fastapi import Depends, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -10,10 +13,12 @@ from app.core.exceptions import (
     AccessDeniedError,
     AuthenticationError,
     InactiveUserError,
+    ServiceUnavailableError,
     UnverifiedEmailError,
 )
 from app.core.security import verify_token
-from app.db.session import AsyncSessionLocal, run_after_commit
+from app.db.session import AsyncSessionLocal
+from app.models.auth import RefreshToken
 from app.models.user import User
 
 oauth2_scheme = OAuth2PasswordBearer(
@@ -31,7 +36,14 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         try:
             yield session
             await session.commit()
-            await run_after_commit(session)
+        except (DBAPIError, OSError) as exc:
+            await session.rollback()
+            if (
+                isinstance(exc, (OperationalError, OSError))
+                or exc.connection_invalidated
+            ):
+                raise ServiceUnavailableError("database") from exc
+            raise
         except Exception:
             await session.rollback()
             raise
@@ -43,7 +55,10 @@ def require_cookie_origin(request: Request) -> None:
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
     origin = request.headers.get("origin")
-    trusted = {str(request.base_url).rstrip("/"), *settings.CORS_ORIGINS}
+    frontend = urlsplit(settings.FRONTEND_URL)
+    trusted = {f"{frontend.scheme}://{frontend.netloc}", *settings.CORS_ORIGINS}
+    if settings.ENVIRONMENT != "production":
+        trusted.add(str(request.base_url).rstrip("/"))
     fetch_site = request.headers.get("sec-fetch-site")
     if (origin and origin not in trusted) or (
         not origin and fetch_site in {"cross-site", "same-site"}
@@ -72,12 +87,24 @@ async def get_current_user(
         if sub is None:
             raise AuthenticationError("Token missing subject")
         user_id = int(str(sub))
-    except Exception as e:
+    except (AuthenticationError, TypeError, ValueError) as e:
         raise AuthenticationError("Invalid or expired token") from e
 
     stmt = select(User).where(
         User.id == user_id, User.is_active, User.deleted_at.is_(None)
     )
+    session_id = payload.get("sid")
+    if session_id is not None:
+        stmt = stmt.where(
+            select(RefreshToken.id)
+            .where(
+                RefreshToken.user_id == User.id,
+                RefreshToken.family_id == session_id,
+                RefreshToken.revoked_at.is_(None),
+                RefreshToken.expires_at > datetime.now(UTC),
+            )
+            .exists()
+        )
     result = await db.execute(stmt)
     user = result.scalar_one_or_none()
 
@@ -85,6 +112,7 @@ async def get_current_user(
         raise AuthenticationError("Session expired or user inactive")
 
     request.state.user = user
+    request.state.session_id = session_id
     return user
 
 

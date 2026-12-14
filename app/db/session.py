@@ -1,5 +1,4 @@
 import time
-from collections.abc import Awaitable, Callable
 from typing import Any
 
 import structlog
@@ -32,20 +31,6 @@ AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     expire_on_commit=False,
     autoflush=False,
 )
-
-
-async def run_after_commit(session: AsyncSession) -> None:
-    for callback in session.info.pop("spendwise_after_commit", ()):
-        try:
-            await callback()
-        except Exception as exc:
-            logger.error("after_commit_failed", error_type=type(exc).__name__)
-
-
-def after_commit(
-    session: AsyncSession, callback: Callable[[], Awaitable[None]]
-) -> None:
-    session.info.setdefault("spendwise_after_commit", []).append(callback)
 
 
 def setup_db_observability(async_engine: AsyncEngine) -> None:

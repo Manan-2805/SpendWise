@@ -2,9 +2,10 @@ x-api: &api
   build:
     context: .
     dockerfile: ${LOCAL_DOCKERFILE:-docker/Dockerfile.dev}
-  environment:
+  environment: &api-env
     ENVIRONMENT: development
     DEBUG: ${DEBUG:-true}
+    ACCOUNT_CURRENCY: ${ACCOUNT_CURRENCY:-XXX}
     GRANIAN_BACKPRESSURE: ${GRANIAN_BACKPRESSURE:-512}
     MAX_IN_FLIGHT_REQUESTS: ${MAX_IN_FLIGHT_REQUESTS:-16}
     DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-5}
@@ -64,6 +65,9 @@ services:
 
   migrate:
     <<: *api
+    environment:
+      <<: *api-env
+      LEGACY_ACCOUNT_CURRENCY: ${LEGACY_ACCOUNT_CURRENCY:-XXX}
     command: ["alembic", "upgrade", "head"]
     depends_on:
       postgres:
@@ -71,12 +75,17 @@ services:
 
   api:
     <<: *api
+    environment:
+      <<: *api-env
+      TRUSTED_PROXY_NETWORKS: '["${SPENDWISE_DEV_PROXY_IP:-172.30.197.2}/32"]'
     volumes:
       - ./app:/app/app:ro
       - ./alembic:/app/alembic:ro
       - ./scripts:/app/scripts:ro
     networks:
       default:
+        aliases: [web]
+      frontend_proxy:
         aliases: [web]
     ports:
       - "127.0.0.1:8000:8000"
@@ -96,6 +105,9 @@ services:
     build: ./frontend
     ports:
       - "127.0.0.1:3000:8080"
+    networks:
+      frontend_proxy:
+        ipv4_address: ${SPENDWISE_DEV_PROXY_IP:-172.30.197.2}
     depends_on:
       api:
         condition: service_healthy
@@ -111,7 +123,7 @@ services:
 
   worker:
     <<: *api
-    command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
+    command: ["celery", "-A", "app.worker.celery_app", "worker", "--beat", "--schedule=/tmp/spendwise-celerybeat", "--loglevel=info"]
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -121,3 +133,10 @@ services:
 volumes:
   postgres_data:
   redis_data:
+
+networks:
+  frontend_proxy:
+    ipam:
+      config:
+        - subnet: ${SPENDWISE_DEV_PROXY_SUBNET:-172.30.197.0/29}
+          ip_range: ${SPENDWISE_DEV_PROXY_DYNAMIC_RANGE:-172.30.197.4/30}

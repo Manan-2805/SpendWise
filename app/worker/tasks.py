@@ -13,13 +13,16 @@ from urllib.parse import urlencode
 
 import structlog
 from celery.signals import worker_process_shutdown
+from sqlalchemy import delete, select
 
 from app.core.config import settings
 from app.core.redis import close_redis
 from app.core.security import hash_refresh_token
 from app.db.session import AsyncSessionLocal, engine
 from app.models.audit import AuditLog
+from app.models.auth import AccountEmail
 from app.models.user import User
+from app.services.email_outbox import EmailDeliveryError, process_account_email
 from app.worker.celery_app import celery_app
 
 logger = structlog.get_logger()
@@ -55,10 +58,6 @@ def close_worker_resources(**_kwargs: Any) -> None:
     runner.run(close())
     runner.close()
     del _worker_loop.runner
-
-
-class EmailDeliveryError(Exception):
-    pass
 
 
 def _send_email(recipient: str, subject: str, path: str, token: str) -> None:
@@ -154,6 +153,24 @@ def send_password_reset_email(
     _deliver_account_email(user_id, reset_token, verification=False)
 
 
+@celery_app.task(ignore_result=True, soft_time_limit=100, time_limit=110)
+def drain_account_email_outbox() -> None:
+    """Poll durable delivery requests. A later tick recovers failed publications."""
+
+    async def drain() -> None:
+        async with AsyncSessionLocal() as session:
+            await session.execute(
+                delete(AccountEmail).where(AccountEmail.expires_at <= datetime.now(UTC))
+            )
+            await session.commit()
+            if settings.SMTP_HOST and settings.SMTP_FROM:
+                for _ in range(10):
+                    if await process_account_email(session, _send_email) is None:
+                        break
+
+    _run_async(drain())
+
+
 @celery_app.task
 def generate_monthly_report(
     user_id: int,
@@ -195,6 +212,27 @@ def cleanup_expired_tokens(_: str | None = None) -> None:
 
             repo = AuthRepository(session)
             count: int = await repo.cleanup_expired()
+            now = datetime.now(UTC)
+            if settings.DELETED_ACCOUNT_RETENTION_DAYS:
+                cutoff = now - timedelta(days=settings.DELETED_ACCOUNT_RETENTION_DAYS)
+                oldest = (
+                    select(User.id)
+                    .where(User.deleted_at < cutoff)
+                    .order_by(User.deleted_at)
+                    .limit(500)
+                )
+                await session.execute(delete(User).where(User.id.in_(oldest)))
+            if settings.AUDIT_RETENTION_DAYS:
+                cutoff = now - timedelta(days=settings.AUDIT_RETENTION_DAYS)
+                oldest_logs = (
+                    select(AuditLog.id)
+                    .where(AuditLog.created_at < cutoff)
+                    .order_by(AuditLog.created_at)
+                    .limit(500)
+                )
+                await session.execute(
+                    delete(AuditLog).where(AuditLog.id.in_(oldest_logs))
+                )
             await session.commit()
             logger.info("expired_tokens_cleaned", count=count)
 
