@@ -14,8 +14,9 @@ from app.core.config import settings
 from app.core.security import hash_password, hash_refresh_token, verify_token
 from app.main import app
 from app.models.audit import AuditLog
-from app.models.auth import RefreshToken
+from app.models.auth import AccountEmail, RefreshToken
 from app.models.user import User
+from app.services.email_outbox import account_email_token
 from tests.conftest import TestAsyncSessionLocal
 
 
@@ -395,8 +396,6 @@ async def test_forgot_and_reset_password(
     # The token and its recoverable delivery request commit together despite the outage.
     await db_session.refresh(user)
     enqueue.assert_not_called()
-    from app.models.auth import AccountEmail
-    from app.services.email_outbox import account_email_token
 
     pending = await db_session.scalar(
         select(AccountEmail).where(AccountEmail.user_id == user.id)
@@ -405,6 +404,41 @@ async def test_forgot_and_reset_password(
     assert pending.kind == "reset-password"
     reset_token = account_email_token(pending.id, pending.kind)
     assert user.reset_password_token == hash_refresh_token(reset_token)
+
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": user.email, "password": "Password123!"}
+    )
+    assert login.status_code == 200
+    changed = await client.post(
+        "/api/v1/auth/change-password",
+        json={
+            "current_password": "Password123!",
+            "new_password": "ChangedPassword123!",
+            "confirm_new_password": "ChangedPassword123!",
+        },
+    )
+    assert changed.status_code == 200
+    stale = await client.post(
+        "/api/v1/auth/reset-password",
+        json={
+            "token": reset_token,
+            "new_password": "StalePassword123!",
+            "confirm_new_password": "StalePassword123!",
+        },
+    )
+    assert stale.status_code == 401
+    again = await client.post("/api/v1/auth/forgot-password", json=forgot_payload)
+    assert again.status_code == forgot_resp.status_code
+    assert again.json() == forgot_resp.json()
+    fresh = await db_session.scalar(
+        select(AccountEmail).where(
+            AccountEmail.user_id == user.id,
+            AccountEmail.kind == "reset-password",
+            AccountEmail.id != pending.id,
+        )
+    )
+    assert fresh is not None
+    reset_token = account_email_token(fresh.id, fresh.kind)
 
     # Reset password
     reset_payload = {

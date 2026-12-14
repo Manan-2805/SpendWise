@@ -3,15 +3,15 @@ set -euo pipefail
 
 export SPENDWISE_BACKEND_IMAGE=${1:?Provide a local backend image reference}
 export SPENDWISE_FRONTEND_IMAGE=${2:?Provide a local frontend image reference}
-export SMOKE_DATABASE_PASSWORD SMOKE_REDIS_PASSWORD SPENDWISE_SECRET_KEY
-SMOKE_DATABASE_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(20))')
-SMOKE_REDIS_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(20))')
+export POSTGRES_PASSWORD REDISCLI_AUTH SPENDWISE_SECRET_KEY
+POSTGRES_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(20))')
+REDISCLI_AUTH=$(python3 -c 'import secrets; print(secrets.token_hex(20))')
 SPENDWISE_SECRET_KEY=$(python3 -c 'import secrets; print(secrets.token_hex(32))')
-export SPENDWISE_DATABASE_URL="postgresql://spendwise_smoke:$SMOKE_DATABASE_PASSWORD@postgres/spendwise_smoke"
+export SPENDWISE_DATABASE_URL="postgresql://spendwise_smoke:$POSTGRES_PASSWORD@postgres/spendwise_smoke"
 export SPENDWISE_MIGRATION_DATABASE_URL=$SPENDWISE_DATABASE_URL
-export SPENDWISE_REDIS_URL="redis://:$SMOKE_REDIS_PASSWORD@redis/0"
-export SPENDWISE_CELERY_BROKER_URL="redis://:$SMOKE_REDIS_PASSWORD@redis/1"
-export SPENDWISE_CELERY_RESULT_BACKEND="redis://:$SMOKE_REDIS_PASSWORD@redis/2"
+export SPENDWISE_REDIS_URL="redis://:$REDISCLI_AUTH@redis/0"
+export SPENDWISE_CELERY_BROKER_URL="redis://:$REDISCLI_AUTH@redis/1"
+export SPENDWISE_CELERY_RESULT_BACKEND="redis://:$REDISCLI_AUTH@redis/2"
 export SPENDWISE_FRONTEND_URL=https://frontend
 export SPENDWISE_FRONTEND_PORT=0
 export SPENDWISE_TRUSTED_HOSTS='["frontend"]'
@@ -25,7 +25,18 @@ cleanup() {
 trap cleanup EXIT
 
 "${compose[@]}" up -d --wait postgres redis
+if [[ -n ${SPENDWISE_UPGRADE_FROM_IMAGE:-} ]]; then
+  : "${SPENDWISE_BASE_SEED:?Provide the previous release seed script}"
+  SPENDWISE_BACKEND_IMAGE=$SPENDWISE_UPGRADE_FROM_IMAGE "${compose[@]}" run --rm --no-deps migrate
+  SPENDWISE_BACKEND_IMAGE=$SPENDWISE_UPGRADE_FROM_IMAGE "${compose[@]}" run --rm --no-deps \
+    -e ENVIRONMENT=development -v "$SPENDWISE_BASE_SEED:/tmp/seed.py:ro" migrate python -c \
+    'import runpy; runpy.run_path("/tmp/seed.py", run_name="__main__")'
+fi
 "${compose[@]}" run --rm --no-deps migrate
+if [[ -n ${SPENDWISE_UPGRADE_FROM_IMAGE:-} ]]; then
+  count=$("${compose[@]}" exec -T postgres psql -U spendwise_smoke -d spendwise_smoke -Atc 'SELECT count(*) FROM transactions')
+  [[ $count == 7 ]] || { echo "Expected seven legacy seed transactions after upgrade" >&2; exit 1; }
+fi
 "${compose[@]}" up -d --wait web frontend celery_worker celery_beat
 "${compose[@]}" exec -T celery_worker celery -A app.worker.celery_app inspect ping --timeout=8
 "${compose[@]}" exec -T web python - <<'PY'

@@ -649,3 +649,14 @@ Resolve the audit's runtime and release findings, verify Make targets, and publi
 | `uv.lock` | Applied approved targeted security upgrades | Clear known advisory results for the locked environment |
 
 Version-specific references used for the changes include [FastAPI dependency teardown](https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/), [SQLAlchemy 2.0 session semantics](https://docs.sqlalchemy.org/en/20/orm/session_basics.html), [Redis lock ownership](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/), [Docker build contexts](https://docs.docker.com/build/concepts/context/), and [structlog 25.5.0 defaults](https://github.com/hynek/structlog/blob/25.5.0/src/structlog/stdlib.py#L61-L104).
+
+## 2026-12-14 · codex/20261202-final-stabilization · Release qualification
+
+| File | Change | Reason |
+|---|---|---|
+| docker-compose.release-smoke.yml | Pass transient database and Redis credentials through the smoke environment. | The three generic-password matches referred to Compose expressions supplied at runtime. |
+| scripts/smoke_production.sh | Generate service credentials and optionally seed the previous schema before candidate migration. | Verify upgrades and normal startup with disposable data. |
+| .github/workflows/ci.yml | Exercise the candidate and its exact PR base on a disposable runner. | Gate the upgrade before publication. |
+| tests/integration/test_api/test_auth.py | Reject a pre-change reset link and consume a fresh link. | Cover credential invalidation on the public API path. |
+| README.md | Reorder release, demo and verification instructions. | Make project and release scope easier to find. |
+| docs/CHANGELOG_AI.md | Record the qualification changes. | Preserve release history. |
