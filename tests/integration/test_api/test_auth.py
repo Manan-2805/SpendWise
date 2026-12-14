@@ -402,7 +402,8 @@ async def test_forgot_and_reset_password(
     )
     assert pending is not None
     assert pending.kind == "reset-password"
-    reset_token = account_email_token(pending.id, pending.kind)
+    first_message_id = pending.id
+    reset_token = account_email_token(first_message_id, pending.kind)
     assert user.reset_password_token == hash_refresh_token(reset_token)
 
     login = await client.post(
@@ -434,7 +435,7 @@ async def test_forgot_and_reset_password(
         select(AccountEmail).where(
             AccountEmail.user_id == user.id,
             AccountEmail.kind == "reset-password",
-            AccountEmail.id != pending.id,
+            AccountEmail.id != first_message_id,
         )
     )
     assert fresh is not None

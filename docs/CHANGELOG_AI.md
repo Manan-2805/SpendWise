@@ -660,3 +660,5 @@ Version-specific references used for the changes include [FastAPI dependency tea
 | tests/integration/test_api/test_auth.py | Reject a pre-change reset link and consume a fresh link. | Cover credential invalidation on the public API path. |
 | README.md | Reorder release, demo and verification instructions. | Make project and release scope easier to find. |
 | docs/CHANGELOG_AI.md | Record the qualification changes. | Preserve release history. |
+
+The credential regression retains the first outbox ID before rollback expires ORM attributes. This lets the test check the replacement row without an implicit asynchronous refresh.
