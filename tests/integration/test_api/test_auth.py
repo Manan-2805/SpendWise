@@ -312,6 +312,33 @@ async def test_forgot_and_reset_password(
     reset_token = enqueue.call_args.kwargs["args"][1]
     assert user.reset_password_token == hash_refresh_token(reset_token)
 
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": user.email, "password": "Password123!"}
+    )
+    assert login.status_code == 200
+    changed = await client.post(
+        "/api/v1/auth/change-password",
+        json={
+            "current_password": "Password123!",
+            "new_password": "ChangedPassword123!",
+            "confirm_new_password": "ChangedPassword123!",
+        },
+    )
+    assert changed.status_code == 200
+    stale = await client.post(
+        "/api/v1/auth/reset-password",
+        json={
+            "token": reset_token,
+            "new_password": "StalePassword123!",
+            "confirm_new_password": "StalePassword123!",
+        },
+    )
+    assert stale.status_code == 401
+    again = await client.post("/api/v1/auth/forgot-password", json=forgot_payload)
+    assert again.status_code == forgot_resp.status_code
+    assert again.json() == forgot_resp.json()
+    reset_token = enqueue.call_args.kwargs["args"][1]
+
     # Reset password
     reset_payload = {
         "token": reset_token,

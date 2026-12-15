@@ -131,7 +131,12 @@ class UserService:
         ):
             raise InvalidCredentialsError()
         new_hashed = await asyncio.to_thread(hash_password, new_password)
-        await self.repo.update(user_id, hashed_password=new_hashed)
+        await self.repo.update(
+            user_id,
+            hashed_password=new_hashed,
+            reset_password_token=None,
+            reset_token_expires_at=None,
+        )
 
         await self.audit_service.log_action(
             action="PASSWORD_CHANGED",

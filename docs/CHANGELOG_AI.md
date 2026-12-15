@@ -548,3 +548,20 @@ Resolve the audit's runtime and release findings, verify Make targets, and publi
 | `uv.lock` | Applied approved targeted security upgrades | Clear known advisory results for the locked environment |
 
 Version-specific references used for the changes include [FastAPI dependency teardown](https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/), [SQLAlchemy 2.0 session semantics](https://docs.sqlalchemy.org/en/20/orm/session_basics.html), [Redis lock ownership](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/), [Docker build contexts](https://docs.docker.com/build/concepts/context/), and [structlog 25.5.0 defaults](https://github.com/hynek/structlog/blob/25.5.0/src/structlog/stdlib.py#L61-L104).
+
+## 2026-12-14 · codex/20261214-recovery-link · Password recovery
+
+| File | Change | Reason |
+|---|---|---|
+| app/services/user.py | Clear outstanding reset credentials in the password update. | Invalidate recovery links issued before the change. |
+| tests/integration/test_api/test_auth.py | Exercise both old and new links across an authenticated change. | Verify recovery through the public API. |
+| docs/CHANGELOG_AI.md | Record the correction. | Track the change independently of the release candidate. |
+
+## 2026-12-15 · codex/20261214-recovery-link · Restore frontend audit gate
+
+| File | Change | Reason |
+|---|---|---|
+| frontend/package.json | Updated the existing minimatch override. | Apply the authorized patch. |
+| frontend/package-lock.json | Updated the two affected development dependency entries. | Restore the existing npm audit gate. |
+| docs/DEPENDENCY_CHANGES.md | Recorded exact versions and advisories. | Track approved dependency changes. |
+| docs/CHANGELOG_AI.md | Recorded the change. | Keep the release record current. |
