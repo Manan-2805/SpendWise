@@ -556,3 +556,12 @@ Version-specific references used for the changes include [FastAPI dependency tea
 | app/services/user.py | Clear outstanding reset credentials in the password update. | Invalidate recovery links issued before the change. |
 | tests/integration/test_api/test_auth.py | Exercise both old and new links across an authenticated change. | Verify recovery through the public API. |
 | docs/CHANGELOG_AI.md | Record the correction. | Track the change independently of the release candidate. |
+
+## 2026-12-15 · codex/20261214-recovery-link · Restore frontend audit gate
+
+| File | Change | Reason |
+|---|---|---|
+| frontend/package.json | Updated the existing minimatch override. | Apply the authorized patch. |
+| frontend/package-lock.json | Updated the two affected development dependency entries. | Restore the existing npm audit gate. |
+| docs/DEPENDENCY_CHANGES.md | Recorded exact versions and advisories. | Track approved dependency changes. |
+| docs/CHANGELOG_AI.md | Recorded the change. | Keep the release record current. |

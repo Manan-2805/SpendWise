@@ -133,3 +133,7 @@ The user approved dependency upgrades for security advisories and compatibility.
 | `tornado` | 6.5.6 | 6.6.1 | Security advisory remediation |
 | `urllib3` | 2.7.0 | 2.8.0 | Security advisory remediation |
 | `virtualenv` | 21.4.2 | 21.15.12 | Security advisory remediation |
+
+## 2026-12-15 · Frontend audit
+
+With owner approval, updated the development lock from cross-spawn 7.1.0 to 7.1.2 and minimatch 11.0.9 to 11.0.10, including the existing minimatch override. These compatible patches address GHSA-w3gc-668g-rf8f and GHSA-3924-r96c-gp9w. Versions, integrity strings and existing dependency ranges were checked against the npm registry.
