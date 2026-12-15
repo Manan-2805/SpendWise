@@ -13,6 +13,7 @@ from app.api.deps import get_db
 from app.core.config import settings
 from app.core.security import hash_password, hash_refresh_token, verify_token
 from app.main import app
+from app.models.audit import AuditLog
 from app.models.auth import RefreshToken
 from app.models.user import User
 from tests.conftest import TestAsyncSessionLocal
@@ -168,6 +169,26 @@ async def test_login_invalid_password(
     response = await client.post("/api/v1/auth/login", json=payload)
     assert response.status_code == 401
     assert response.json()["code"] == "INVALID_CREDENTIALS"
+
+
+async def test_failed_login_audit_does_not_include_the_email(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    response = await client.post(
+        "/api/v1/auth/login",
+        json={"email": "unknown-audit@example.com", "password": "WrongPassword!"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "INVALID_CREDENTIALS"
+    assert not response.headers.get_list("set-cookie")
+    result = await db_session.scalars(
+        select(AuditLog).where(
+            AuditLog.action == "LOGIN_FAILED", AuditLog.user_id.is_(None)
+        )
+    )
+    assert [entry.new_values for entry in result] == [{"reason": "user_not_found"}]
+    assert await db_session.scalar(select(RefreshToken.id)) is None
 
 
 @pytest.mark.usefixtures("db_session")

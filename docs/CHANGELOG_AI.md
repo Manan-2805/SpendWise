@@ -565,3 +565,12 @@ Version-specific references used for the changes include [FastAPI dependency tea
 | frontend/package-lock.json | Updated the two affected development dependency entries. | Restore the existing npm audit gate. |
 | docs/DEPENDENCY_CHANGES.md | Recorded exact versions and advisories. | Track approved dependency changes. |
 | docs/CHANGELOG_AI.md | Recorded the change. | Keep the release record current. |
+
+## 2026-12-15 · codex/20261215-login-audit · Failed login audit and demo guide
+
+| File | Change | Reason |
+|---|---|---|
+| app/services/auth.py | Commit the sanitized login failure immediately before raising. | Preserve the audit event without committing other failed work. |
+| tests/integration/test_api/test_auth.py | Check one sanitized event, no session and the same 401. | Cover the failure path through the API and database. |
+| README.md | Reorganize setup, architecture and verification. | Document the published source path. |
+| docs/CHANGELOG_AI.md | Record the scope. | Track the isolated change. |
