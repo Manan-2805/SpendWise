@@ -83,7 +83,7 @@ class AuthService:
         """Verify and issue tokens within the caller's registration transaction."""
         credentials = await self._lookup_credentials(email)
         return await self._verify_and_issue(
-            credentials, email, password, verify_in_thread, ip_address, user_agent
+            credentials, password, verify_in_thread, ip_address, user_agent
         )
 
     async def login(
@@ -97,7 +97,12 @@ class AuthService:
         credentials = await self._lookup_credentials(email)
         await self.db.rollback()
         return await self._verify_and_issue(
-            credentials, email, password, verify_login_password, ip_address, user_agent
+            credentials,
+            password,
+            verify_login_password,
+            ip_address,
+            user_agent,
+            persist_failed_login=True,
         )
 
     async def _lookup_credentials(self, email: str) -> Credentials | None:
@@ -109,11 +114,12 @@ class AuthService:
     async def _verify_and_issue(
         self,
         credentials: Credentials | None,
-        email: str,
         password: str,
         verify: Callable[[str, str], Awaitable[bool]],
         ip_address: str | None,
         user_agent: str | None,
+        *,
+        persist_failed_login: bool = False,
     ) -> tuple[str, str, User]:
         if credentials is None:
             await verify(password, _DUMMY_HASH)
@@ -121,8 +127,10 @@ class AuthService:
                 action="LOGIN_FAILED",
                 resource_type="User",
                 resource_id="none",
-                new_values={"email": email, "reason": "user_not_found"},
+                new_values={"reason": "user_not_found"},
             )
+            if persist_failed_login:
+                await self.db.commit()
             raise InvalidCredentialsError()
 
         user_id = credentials.user_id
@@ -135,6 +143,8 @@ class AuthService:
                 user_id=user_id,
                 new_values={"reason": "invalid_password"},
             )
+            if persist_failed_login:
+                await self.db.commit()
             raise InvalidCredentialsError()
 
         if not credentials.is_active:
